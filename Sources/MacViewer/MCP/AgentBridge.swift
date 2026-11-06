@@ -2,6 +2,7 @@ import AppKit
 import Combine
 import Foundation
 import ImageIO
+import MacViewerMCPShared
 import UltraViewerProtocol
 import UniformTypeIdentifiers
 

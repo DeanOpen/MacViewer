@@ -1,4 +1,5 @@
 import Foundation
+import MacViewerMCPShared
 
 /// An AI app or coding agent that can launch MacViewer's MCP helper.
 struct AgentClient: Identifiable, Sendable {

@@ -56,10 +56,15 @@ let package = Package(
         ),
         .target(name: "UltraViewerProtocol", dependencies: ["CZstd", "CG722", "CSTBImage"],
                 resources: [.copy("Resources/8bit.dat")]),
-        .executableTarget(name: "MacViewer", dependencies: ["UltraViewerProtocol"],
+        // MCP tool definitions and replies shared by the app and its helper (Foundation only).
+        .target(name: "MacViewerMCPShared"),
+        // The helper's relay logic, kept out of main.swift so it can be tested.
+        .target(name: "MacViewerMCPHelper", dependencies: ["MacViewerMCPShared"]),
+        .executableTarget(name: "MacViewer", dependencies: ["UltraViewerProtocol", "MacViewerMCPShared"],
                           resources: [.process("Resources")]),
-        .executableTarget(name: "macviewer-mcp", path: "Sources/MacViewerMCP"),
+        .executableTarget(name: "macviewer-mcp", dependencies: ["MacViewerMCPHelper"], path: "Sources/MacViewerMCP"),
         .testTarget(name: "UltraViewerProtocolTests", dependencies: ["UltraViewerProtocol"]),
-        .testTarget(name: "MacViewerTests", dependencies: ["MacViewer"]),
+        .testTarget(name: "MacViewerTests", dependencies: ["MacViewer", "MacViewerMCPShared"]),
+        .testTarget(name: "MacViewerMCPHelperTests", dependencies: ["MacViewerMCPHelper", "MacViewerMCPShared"]),
     ]
 )

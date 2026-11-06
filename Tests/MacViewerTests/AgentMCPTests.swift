@@ -1,4 +1,5 @@
 import Foundation
+import MacViewerMCPShared
 import Testing
 @testable import MacViewer
 

@@ -1,14 +1,6 @@
 import Darwin
 import Foundation
-
-/// Location shared with the `macviewer-mcp` helper.
-enum MCPSocketLocation {
-    static var directory: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/MacViewer", isDirectory: true)
-    }
-    static var path: String { directory.appendingPathComponent("mcp.sock").path }
-}
+import MacViewerMCPShared
 
 /// The program on the other end of an MCP connection. Agents normally reach
 /// MacViewer through the bundled helper, so the agent is the helper's parent.

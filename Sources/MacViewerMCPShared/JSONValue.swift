@@ -2,7 +2,7 @@ import Foundation
 
 /// A JSON value that keeps object key order and number spelling, so editing
 /// another app's configuration file changes only the entry MacViewer owns.
-indirect enum JSONValue: Equatable, Sendable {
+public indirect enum JSONValue: Equatable, Sendable {
     case null
     case bool(Bool)
     /// The literal spelling from the source, e.g. `1`, `1.50`, `-2e3`.
@@ -11,25 +11,25 @@ indirect enum JSONValue: Equatable, Sendable {
     case array([JSONValue])
     case object([JSONMember])
 
-    static func int(_ value: Int) -> JSONValue { .number(String(value)) }
-    static func double(_ value: Double) -> JSONValue {
+    public static func int(_ value: Int) -> JSONValue { .number(String(value)) }
+    public static func double(_ value: Double) -> JSONValue {
         value.rounded() == value && abs(value) < 1e15 ? .number(String(Int(value))) : .number(String(value))
     }
 
-    subscript(key: String) -> JSONValue? {
+    public subscript(key: String) -> JSONValue? {
         guard case let .object(members) = self else { return nil }
         return members.last(where: { $0.key == key })?.value
     }
 
-    var stringValue: String? { if case let .string(value) = self { value } else { nil } }
-    var boolValue: Bool? { if case let .bool(value) = self { value } else { nil } }
-    var doubleValue: Double? { if case let .number(value) = self { Double(value) } else { nil } }
-    var intValue: Int? { doubleValue.flatMap { $0.isFinite ? Int(exactly: $0.rounded()) : nil } }
-    var arrayValue: [JSONValue]? { if case let .array(value) = self { value } else { nil } }
-    var objectValue: [JSONMember]? { if case let .object(value) = self { value } else { nil } }
+    public var stringValue: String? { if case let .string(value) = self { value } else { nil } }
+    public var boolValue: Bool? { if case let .bool(value) = self { value } else { nil } }
+    public var doubleValue: Double? { if case let .number(value) = self { Double(value) } else { nil } }
+    public var intValue: Int? { doubleValue.flatMap { $0.isFinite ? Int(exactly: $0.rounded()) : nil } }
+    public var arrayValue: [JSONValue]? { if case let .array(value) = self { value } else { nil } }
+    public var objectValue: [JSONMember]? { if case let .object(value) = self { value } else { nil } }
 
     /// Returns a copy with `key` set, replacing an existing member in place.
-    func setting(_ key: String, to value: JSONValue) -> JSONValue {
+    public func setting(_ key: String, to value: JSONValue) -> JSONValue {
         var members = objectValue ?? []
         if let index = members.firstIndex(where: { $0.key == key }) {
             members[index].value = value
@@ -40,47 +40,52 @@ indirect enum JSONValue: Equatable, Sendable {
         return .object(members)
     }
 
-    func removing(_ key: String) -> JSONValue {
+    public func removing(_ key: String) -> JSONValue {
         guard case var .object(members) = self else { return self }
         members.removeAll { $0.key == key }
         return .object(members)
     }
 }
 
-struct JSONMember: Equatable, Sendable {
-    var key: String
-    var value: JSONValue
+public struct JSONMember: Equatable, Sendable {
+    public var key: String
+    public var value: JSONValue
+
+    public init(key: String, value: JSONValue) {
+        self.key = key
+        self.value = value
+    }
 }
 
 extension JSONValue: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral,
     ExpressibleByDictionaryLiteral, ExpressibleByIntegerLiteral {
-    init(stringLiteral value: String) { self = .string(value) }
-    init(booleanLiteral value: Bool) { self = .bool(value) }
-    init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
-    init(dictionaryLiteral elements: (String, JSONValue)...) {
+    public init(stringLiteral value: String) { self = .string(value) }
+    public init(booleanLiteral value: Bool) { self = .bool(value) }
+    public init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
+    public init(dictionaryLiteral elements: (String, JSONValue)...) {
         self = .object(elements.map { JSONMember(key: $0.0, value: $0.1) })
     }
-    init(integerLiteral value: Int) { self = .int(value) }
+    public init(integerLiteral value: Int) { self = .int(value) }
 }
 
 // MARK: - Parsing
 
-struct JSONParseError: LocalizedError, Equatable {
-    let offset: Int
-    let reason: String
-    var errorDescription: String? { "Invalid JSON at byte \(offset): \(reason)" }
+public struct JSONParseError: LocalizedError, Equatable {
+    public let offset: Int
+    public let reason: String
+    public var errorDescription: String? { "Invalid JSON at byte \(offset): \(reason)" }
 }
 
 extension JSONValue {
-    struct Parsed {
-        let value: JSONValue
+    public struct Parsed {
+        public let value: JSONValue
         /// The text used `//` or `/* */` comments or trailing commas (JSONC).
-        let usesJSONCExtensions: Bool
+        public let usesJSONCExtensions: Bool
     }
 
-    static func parse(_ text: String) throws -> JSONValue { try parse(Data(text.utf8), allowJSONC: false).value }
+    public static func parse(_ text: String) throws -> JSONValue { try parse(Data(text.utf8), allowJSONC: false).value }
 
-    static func parse(_ data: Data, allowJSONC: Bool) throws -> Parsed {
+    public static func parse(_ data: Data, allowJSONC: Bool) throws -> Parsed {
         var parser = Parser(bytes: Array(data), allowJSONC: allowJSONC)
         parser.skipBOM()
         try parser.skipSpace()
@@ -281,14 +286,14 @@ extension JSONValue {
 
 extension JSONValue {
     /// Compact single-line form, used for JSON-RPC messages.
-    var compactText: String {
+    public var compactText: String {
         var output = ""
         write(into: &output, indent: nil, level: 0)
         return output
     }
 
     /// Two-space indented form with a trailing newline, used for config files.
-    var prettyText: String {
+    public var prettyText: String {
         var output = ""
         write(into: &output, indent: "  ", level: 0)
         return output + "\n"
