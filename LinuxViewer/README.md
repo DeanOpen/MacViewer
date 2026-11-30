@@ -66,11 +66,26 @@ linuxviewer id [--host]                # register and print this machine's ID/pa
 linuxviewer master-password [--clear]  # set a fixed password for hosting
 ```
 
+Run `linuxviewer` with no arguments for the Home window, laid out like
+MacViewer's: connect by ID and password, reopen recent computers, see every
+open session in the tab bar, and share this computer. Each remote computer
+opens in its own window with a session toolbar (monitor, zoom, sound,
+clipboard, chat, Control and Disconnect). Text uses the system font found by
+fontconfig; set `LINUXVIEWER_FONT`, `LINUXVIEWER_FONT_BOLD` or
+`LINUXVIEWER_FONT_MONO` to a font file to override it, and
+`LINUXVIEWER_THEME=dark` or `light` to override the colour scheme.
+
 In the viewer window:
 
 | Key | Action |
 |---|---|
 | <kbd>F12</kbd> or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> | Turn Control on/off |
+| <kbd>F11</kbd> | Computer sound on/off |
+| <kbd>F9</kbd> | Next monitor |
+| <kbd>F8</kbd> | Chat |
+| <kbd>F7</kbd> | Clipboard sharing on/off |
+| <kbd>F6</kbd> | Fit → 100% → 200% |
+| Drop a file on the window | Send it |
 | Close the window | Disconnect |
 
 While hosting, a viewer that connects is shown in the terminal:

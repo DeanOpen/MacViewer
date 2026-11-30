@@ -18,11 +18,12 @@ required-features = ["desktop"]
 default = ["desktop", "wayland"]
 # The windowed viewer, launcher, hosting, audio output and system clipboard.
 # Without it the crate is just the protocol core (AndroidViewer builds it that way).
-desktop = ["dep:cpal", "dep:font8x8", "dep:rpassword", "dep:softbuffer", "dep:winit", "dep:ctrlc", "dep:arboard", "dep:keyring", "dep:x11rb"]
+desktop = ["dep:ab_glyph", "dep:cpal", "dep:font8x8", "dep:rpassword", "dep:softbuffer", "dep:winit", "dep:ctrlc", "dep:arboard", "dep:keyring", "dep:x11rb"]
 # Wayland hosting through xdg-desktop-portal + PipeWire (Linux only).
 wayland = ["desktop", "dep:ashpd", "dep:pipewire", "dep:tokio"]
 
 [dependencies]
+ab_glyph = { version = "0.2", optional = true }
 base64 = "0.22"
 cpal = { version = "0.15", optional = true }
 font8x8 = { version = "0.3", optional = true }

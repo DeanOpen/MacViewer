@@ -12,6 +12,8 @@ pub mod cursor;
 pub mod direct;
 pub mod files;
 #[cfg(feature = "desktop")]
+pub mod gfx;
+#[cfg(feature = "desktop")]
 pub mod host;
 pub mod input;
 #[cfg(feature = "desktop")]
