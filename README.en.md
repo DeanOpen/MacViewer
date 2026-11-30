@@ -151,6 +151,35 @@ MacViewer uses an ASCII fallback for non-ASCII names when hosting, and a UTF-8
 or Windows-1252 interpretation when receiving that legacy field. File contents
 are transferred as binary data.
 
+## Troubleshooting
+
+### UltraViewer's "security check" when sharing this Mac
+
+UltraViewer may ask this Mac to complete a security check that MacViewer cannot
+show yet, with the message "This can happen after many connections in a short
+time" and "Incoming access is paused". This is a limit enforced on UltraViewer's
+server **per IP address**, and it usually appears when one IP makes too many
+connections in a short time. It is **not** caused by missing permissions on the
+Mac: if the "Ready to share" badge is still green, Screen Recording and
+Accessibility are fine.
+
+A workaround verified in practice:
+
+1. Make sure **Screen Recording** and **Accessibility** are enabled in Settings.
+2. **Switch networks** — for example, enable a phone hotspot — then press
+   **Start sharing this Mac** / **Try sharing again**. With a new IP address,
+   registration usually succeeds right away and the Mac gets an ID and password
+   as usual.
+3. On the original network, the per-IP limit usually clears itself after about
+   30–60 minutes; waiting and retrying is enough.
+
+Deleting `~/Library/Application Support/MacViewer/Host/registration.json` to
+re-register with a fresh device identity does **not** clear this error (tested:
+it comes straight back), though it can still be useful to reset registration
+state.
+
+Details and discussion: [issue #19](https://github.com/DeanOpen/MacViewer/issues/19).
+
 ## Use with AI agents (MCP)
 
 MacViewer includes an MCP server, so AI apps and coding agents can see the

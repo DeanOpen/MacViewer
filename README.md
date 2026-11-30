@@ -151,6 +151,32 @@ Khi Mac chia sẻ, tên có dấu được đổi sang tên ASCII tương ứng;
 tên cũ này, MacViewer thử UTF-8 rồi Windows-1252. Nội dung file vẫn được truyền
 dưới dạng nhị phân.
 
+## Khắc phục sự cố
+
+### Lỗi "xác thực bảo mật" của UltraViewer khi chia sẻ máy Mac
+
+UltraViewer có thể đòi máy Mac thực hiện một bước xác thực bảo mật mà MacViewer
+chưa hiển thị được, kèm thông báo "This can happen after many connections in a
+short time" và trạng thái "Incoming access is paused". Đây là giới hạn đặt trên
+máy chủ UltraViewer theo **địa chỉ IP**, thường xuất hiện khi một IP có quá nhiều
+kết nối trong thời gian ngắn. Lỗi này **không** do thiếu quyền trên máy Mac: nếu
+ô "Ready to share" vẫn xanh thì quyền Ghi màn hình và Trợ năng đã đủ.
+
+Cách xử lý đã kiểm chứng thực tế:
+
+1. Kiểm tra quyền **Ghi màn hình** và **Trợ năng** đã bật đủ trong Cài đặt.
+2. **Đổi mạng** — ví dụ bật hotspot điện thoại — rồi bấm lại **Start sharing
+   this Mac** / **Try sharing again**. Với địa chỉ IP mới, việc đăng ký thường
+   thành công ngay và máy nhận ID + mật khẩu như bình thường.
+3. Trên mạng gốc, giới hạn theo IP thường tự mở sau khoảng 30–60 phút; chờ rồi
+   thử lại là được.
+
+Xóa file `~/Library/Application Support/MacViewer/Host/registration.json` để
+đăng ký lại với định danh thiết bị mới **không** gỡ được lỗi này (đã thử: lỗi
+cuối cũng quay lại), nhưng có thể hữu ích khi muốn làm mới trạng thái đăng ký.
+
+Chi tiết và thảo luận: [issue #19](https://github.com/DeanOpen/MacViewer/issues/19).
+
 ## Dùng với trợ lý AI (MCP)
 
 MacViewer có sẵn MCP server. Nhờ đó các ứng dụng AI và trợ lý lập trình có thể
