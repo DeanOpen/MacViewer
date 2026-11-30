@@ -247,6 +247,15 @@ final class ConnectionModel: ObservableObject {
             } catch {
                 guard generation == activeGeneration else { return }
                 fail(error)
+                if case let UltraViewerRelaySession.Failure.verificationRequired(challenge) = error {
+                    let failedGeneration = generation
+                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                        // Retry only if nothing else happened in this tab meanwhile.
+                        guard let self, generation == failedGeneration, !isSessionActive else { return }
+                        partnerID = identifier; password = suppliedPassword
+                        connect()
+                    }
+                }
             }
         }
     }

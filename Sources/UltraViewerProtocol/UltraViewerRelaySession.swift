@@ -114,8 +114,8 @@ public actor UltraViewerRelaySession {
         case endedByPeer
         case wrongPassword, lookupRejected(Int32), invalidLookupRoute, partnerBlocked
         /// The ID server answered the registration with command 60, a security
-        /// check (the Windows client's CAPTCHA) that MacViewer cannot show yet.
-        case verificationRequired
+        /// check (the Windows client's CAPTCHA). Retry after it is completed.
+        case verificationRequired(UltraViewerVerification.Challenge)
         case unsupportedVersion, malformedInitialization, consumerTooSlow, viewOnly
 
         public var errorDescription: String? {
@@ -395,8 +395,8 @@ public actor UltraViewerRelaySession {
         }
         // Only the command tag; the rest can carry IDs and addresses.
         Self.log.notice("Command \(String(decoding: payload.prefix { $0 != 58 }.prefix(4), as: UTF8.self), privacy: .public) in phase \(String(describing: self.phase), privacy: .public)")
-        if phase == .registering, payload.starts(with: Data("60:".utf8)) {
-            throw Failure.verificationRequired
+        if phase == .registering, let challenge = UltraViewerVerification.Challenge(command: payload) {
+            throw Failure.verificationRequired(challenge)
         }
         if phase == .registering, payload.starts(with: Data("3:".utf8)) {
             let reply = try ClientRegistration.Reply.parse(payload)
@@ -1234,7 +1234,62 @@ public actor UltraViewerRelaySession {
     }
 }
 
-/// Shared by the viewer and host sessions.
+/// UltraViewer's security check (the Windows client's frmCaptcha), shared by
+/// the viewer and host sessions.
+///
+/// The ID server can answer registration with command `60:<esc>:<extra>`.
+/// The Windows client (frmMain, around 0x6769b7) then opens
+/// `…/api/enter_captcha.aspx?lang=<CurrentLanguageBrief>&version=<App version>
+/// &extra=<extra>&esc=<esc>` in a web view. The page answers through
+/// `window.external.FromJS_CaptchaCorrect(a, b)` or by including
+/// `//captcha_correct::a::b||` in the page (VChatBrowser.ManualGetCaptchaCorrectResponse).
+/// The callback at 0x7d4880 keeps `b`, and every later registration sends it as
+/// field 27 until another check replaces it.
 public enum UltraViewerVerification {
-    public static let message = "UltraViewer is asking this Mac for a security check that MacViewer cannot show yet. This can happen after many connections in a short time. Wait a while and try again."
+    public static let message = "UltraViewer is asking for a security check. Complete it to continue."
+
+    public struct Challenge: Sendable, Equatable {
+        public var esc: String
+        public var extra: String
+        public init(esc: String, extra: String) { self.esc = esc; self.extra = extra }
+
+        /// Fields of the decrypted `60:` system command; missing fields stay empty.
+        public init?(command payload: Data) {
+            guard payload.starts(with: Data("60".utf8)), payload.count == 2 || payload[payload.startIndex + 2] == 58 else {
+                return nil
+            }
+            let fields = String(decoding: payload, as: UTF8.self).split(separator: ":", omittingEmptySubsequences: false)
+            esc = fields.count > 1 ? String(fields[1]) : ""
+            extra = fields.count > 2 ? String(fields[2]) : ""
+        }
+
+        /// The page the Windows client opens. HTTPS reaches the same page.
+        public func pageURL(language: String, clientVersion: String) -> URL? {
+            func value(_ text: String) -> String {
+                // Encode only what a URL cannot carry; the Windows client sends the values raw.
+                text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+            }
+            return URL(string: "https://www.ultraviewer.net/api/enter_captcha.aspx?lang=\(value(language))"
+                + "&version=\(value(clientVersion))&extra=\(value(extra))&esc=\(value(esc))")
+        }
+    }
+
+    static let pageMarker = "//captcha_correct::"
+
+    /// The answer the page left in its HTML, read like ManualGetCaptchaCorrectResponse.
+    public static func answer(inPage html: String) -> String? {
+        guard let marker = html.range(of: pageMarker) else { return nil }
+        let parts = html[marker.upperBound...].components(separatedBy: "::")
+        guard parts.count >= 2 else { return nil }
+        var answer = parts[1]
+        if let end = answer.range(of: "||") { answer = String(answer[..<end.lowerBound]) }
+        return validAnswer(answer.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// The second callback argument, if registration can carry it as field 27.
+    public static func validAnswer(_ text: String) -> String? {
+        guard !text.isEmpty, text.utf8.count <= 4096,
+              text.utf8.allSatisfy({ (32...126).contains($0) && $0 != 58 }) else { return nil }
+        return text
+    }
 }

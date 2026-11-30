@@ -74,7 +74,8 @@ public actor UltraViewerHostSession {
     }
     public enum Failure: Swift.Error, LocalizedError {
         case alreadyRunning, notConnected, relayUnavailable, timedOut, slowConsumer, unsupportedDisplay
-        case verificationRequired
+        /// Command 60: complete UltraViewer's security check, then start again.
+        case verificationRequired(UltraViewerVerification.Challenge)
         public var errorDescription: String? {
             switch self {
             case .alreadyRunning: "Incoming access is already running."
@@ -345,7 +346,9 @@ public actor UltraViewerHostSession {
     private func consumeCommand(_ payload: Data, token: UUID) async throws {
         let tag = Self.systemTag(payload)
         if diagnostics.systemCommands.count < 128 { diagnostics.systemCommands.append(tag) }
-        if tag == "60", !diagnostics.registered { throw Failure.verificationRequired }
+        if !diagnostics.registered, let challenge = UltraViewerVerification.Challenge(command: payload) {
+            throw Failure.verificationRequired(challenge)
+        }
         if tag == "3", !diagnostics.registered {
             let reply = try ClientRegistration.Reply.parse(payload)
             defaultRelayAddresses = reply.pingList

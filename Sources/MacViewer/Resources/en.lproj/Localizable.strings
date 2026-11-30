@@ -589,7 +589,6 @@
 "Round trip to the other computer: %ld ms" = "Round trip to the other computer: %ld ms";
 "Connect to a computer" = "Connect to a computer";
 "Enter the ID and password shown in UltraViewer on the other computer." = "Enter the ID and password shown in UltraViewer on the other computer.";
-"UltraViewer is asking this Mac for a security check that MacViewer cannot show yet. This can happen after many connections in a short time. Wait a while and try again." = "UltraViewer is asking this Mac for a security check that MacViewer cannot show yet. This can happen after many connections in a short time. Wait a while and try again.";
 "The Windows connection timed out." = "The Windows connection timed out.";
 "UltraViewer rejected the partner password." = "UltraViewer rejected the partner password.";
 "UltraViewer returned an incomplete partner address." = "UltraViewer returned an incomplete partner address.";
@@ -599,3 +598,10 @@
 "The Windows computer has enabled view-only access." = "The Windows computer has enabled view-only access.";
 "The UltraViewer service address is invalid." = "The UltraViewer service address is invalid.";
 "The UltraViewer service address could not be resolved. Check the connection and try again." = "The UltraViewer service address could not be resolved. Check the connection and try again.";
+"UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer is asking for a security check. Complete it to continue.";
+"Security check" = "Security check";
+"UltraViewer wants to confirm that a person is using this Mac. This can happen after many connections in a short time. Complete the check below and MacViewer continues on its own." = "UltraViewer wants to confirm that a person is using this Mac. This can happen after many connections in a short time. Complete the check below and MacViewer continues on its own.";
+"The security check page could not be opened." = "The security check page could not be opened.";
+"The security check page could not be opened. Check the internet connection and try again." = "The security check page could not be opened. Check the internet connection and try again.";
+"Try again" = "Try again";
+"Reload" = "Reload";

@@ -272,6 +272,12 @@ final class MacHostingModel: ObservableObject {
                 status = "This Mac is unavailable for incoming connections."
                 let failed = engine; engine = nil
                 await failed?.stop()
+                if case let UltraViewerHostSession.Failure.verificationRequired(challenge) = error, generation == token {
+                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                        guard let self, generation == token, !isRunning else { return }
+                        start()
+                    }
+                }
             }
         }
     }
