@@ -39,8 +39,8 @@ struct PersonalHome: View {
                 if PersonalHomeLayout.stacksHostingCard(width: geometry.size.width, scale: metrics.scale) {
                     VStack(alignment: .leading, spacing: metrics.size(24)) {
                         connectRow
-                        hostingCard.frame(maxWidth: metrics.size(520)).fixedSize(horizontal: false, vertical: true)
                         computers
+                        hostingCard.frame(maxWidth: metrics.size(520)).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(metrics.size(24))
                 } else {
