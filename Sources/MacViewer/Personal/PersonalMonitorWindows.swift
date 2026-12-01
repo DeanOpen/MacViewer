@@ -69,7 +69,10 @@ final class PersonalMonitorPresentation: ObservableObject {
 @MainActor
 final class PersonalMonitorWindows: NSObject, NSWindowDelegate {
     private weak var model: ConnectionModel?
-    private var windows: [Int: NSWindow] = [:]
+    /// The session toolbar shows Split or Merge from this, so it must refresh on change.
+    private var windows: [Int: NSWindow] = [:] {
+        didSet { if oldValue.count != windows.count { model?.objectWillChange.send() } }
+    }
     private var presentations: [Int: PersonalMonitorPresentation] = [:]
     private var phaseObserver: AnyCancellable?
     private var screenObserver: AnyCancellable?

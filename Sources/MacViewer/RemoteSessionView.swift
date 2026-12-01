@@ -141,7 +141,9 @@ struct RemoteSessionView: View {
                                  openInNewWindow: PersonalSessionWindows.shared.isDetached(model) ? nil
                                      : { PersonalSessionWindows.shared.detach(model, at: nil) },
                                  unreadChat: showChatSidebar ? 0 : unreadMessages,
-                                 monitorsEstimated: model.monitorsAreEstimated))
+                                 monitorsEstimated: model.monitorsAreEstimated,
+                                 openMonitorWindowCount: model.monitorWindows.openCount,
+                                 closeMonitorWindows: model.monitorWindows.closeAll))
             .equatable() // PERSONAL-HOOK: keep open menus while frames arrive.
             Divider()
             // Once the session has ended, the card in the middle shows the reason.

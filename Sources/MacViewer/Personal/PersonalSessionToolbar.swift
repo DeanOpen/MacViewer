@@ -8,6 +8,8 @@ enum PersonalToolbarLayout {
         monitors.count < 2 ? [] : [0] + monitors.map(\.index)
     }
 
+    static func splitTitle(openWindows: Int) -> String { L(openWindows > 0 ? "Merge" : "Split") }
+
     static func monitorsTitle(estimated: Bool) -> String {
         L(estimated ? "Monitors (estimated)" : "Monitors")
     }
@@ -103,9 +105,15 @@ struct PersonalSessionToolbar: View {
                     ForEach(segments, id: \.self) { index in segment(index) }
                 }
                 .padding(2).shapeBackground(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
-                if let open = callbacks.openMonitorWindows {
+                if callbacks.openMonitorWindowCount > 0, let merge = callbacks.closeMonitorWindows {
+                    Button { callbacks.releaseInput(); merge() } label: {
+                        Label(PersonalToolbarLayout.splitTitle(openWindows: callbacks.openMonitorWindowCount),
+                              systemImage: "rectangle.on.rectangle.slash")
+                    }
+                    .help("Close the monitor windows and view this computer in one window again")
+                } else if let open = callbacks.openMonitorWindows {
                     Button { callbacks.releaseInput(); open() } label: {
-                        Label("Split", systemImage: "rectangle.split.2x1")
+                        Label(PersonalToolbarLayout.splitTitle(openWindows: 0), systemImage: "rectangle.split.2x1")
                     }
                     .help("Open every remote monitor in its own window, fitted")
                 }
@@ -160,7 +168,12 @@ struct PersonalSessionToolbar: View {
                 menu.button(LF("Open monitor %ld in its own window", monitor.index)) { open(monitor.index) }
             }
             if let arrange = callbacks.arrangeMonitorWindows {
-                menu.button("Arrange monitor windows", action: arrange)
+                menu.button("Arrange monitor windows", enabled: callbacks.openMonitorWindowCount > 0, action: arrange)
+            }
+            if let merge = callbacks.closeMonitorWindows {
+                menu.button("Close monitor windows", enabled: callbacks.openMonitorWindowCount > 0) {
+                    callbacks.releaseInput(); merge()
+                }
             }
         }
         menu.separator()
@@ -299,6 +312,7 @@ extension PersonalSessionToolbar: @preconcurrency Equatable {
             && lhs.callbacks.swapCommandControl == rhs.callbacks.swapCommandControl
             && lhs.callbacks.unreadChat == rhs.callbacks.unreadChat
             && lhs.callbacks.monitorsEstimated == rhs.callbacks.monitorsEstimated
+            && lhs.callbacks.openMonitorWindowCount == rhs.callbacks.openMonitorWindowCount
             && (lhs.callbacks.openInNewWindow == nil) == (rhs.callbacks.openInNewWindow == nil)
     }
 }

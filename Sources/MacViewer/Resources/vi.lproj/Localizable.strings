@@ -682,3 +682,8 @@
 /* Personal: estimated monitors */
 "Monitors (estimated)" = "Màn hình (ước tính)";
 "This computer did not report its monitors. MacViewer splits the desktop into equal parts." = "Máy này không gửi danh sách màn hình. MacViewer chia màn hình desktop thành các phần bằng nhau.";
+
+/* Personal: merge monitor windows */
+"Merge" = "Gộp lại";
+"Close the monitor windows and view this computer in one window again" = "Đóng các cửa sổ màn hình và xem máy này lại trong một cửa sổ";
+"Close monitor windows" = "Đóng các cửa sổ màn hình";

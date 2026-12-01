@@ -423,3 +423,39 @@ struct PersonalEstimatedMonitorsTests {
         #expect(model.monitorNotice == nil)
     }
 }
+
+@MainActor
+struct PersonalUnsplitTests {
+    @Test func splitButtonBecomesMergeWhileMonitorWindowsAreOpen() {
+        #expect(PersonalToolbarLayout.splitTitle(openWindows: 0) == L("Split"))
+        #expect(PersonalToolbarLayout.splitTitle(openWindows: 2) == L("Merge"))
+    }
+
+    @Test func openingAndClosingMonitorWindowsRefreshesTheSessionView() async throws {
+        _ = NSApplication.shared
+        let adapter = ReconnectTestAdapter()
+        let model = ConnectionModel(adapter: adapter, defaults: freshDefaults(), credentials: ReconnectTestCredentials())
+        defer { model.monitorWindows.closeAll(); model.disconnect() }
+        model.partnerID = "137792172"
+        model.password = "pw"
+        model.connect()
+        for _ in 0..<200 where adapter.continuations.isEmpty { await Task.yield() }
+        adapter.continuations[0].yield(.connected(RemoteSessionInfo(partnerID: "137792172", allowsRemoteInput: true)))
+        let context = try #require(CGContext(data: nil, width: 3840, height: 1080, bitsPerComponent: 8, bytesPerRow: 3840 * 4,
+                                             space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        adapter.continuations[0].yield(.frame(RemoteScreenFrame(image: try #require(context.makeImage()))))
+        for _ in 0..<200 where model.frame == nil { await Task.yield() }
+
+        var changes = 0
+        let watcher = model.objectWillChange.sink { _ in changes += 1 }
+        defer { watcher.cancel() }
+        model.monitorWindows.openAll()
+        #expect(model.monitorWindows.openCount == 2)
+        #expect(changes > 0)
+        changes = 0
+        model.monitorWindows.closeAll()
+        #expect(model.monitorWindows.openCount == 0)
+        #expect(changes > 0)
+    }
+}

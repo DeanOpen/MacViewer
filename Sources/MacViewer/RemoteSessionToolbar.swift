@@ -59,6 +59,8 @@ struct RemoteSessionToolbarCallbacks {
     var openInNewWindow: (() -> Void)? = nil // PERSONAL-HOOK: detach this tab.
     var unreadChat = 0 // PERSONAL-HOOK: unread count in the Chat & Files menu title.
     var monitorsEstimated = false // PERSONAL-HOOK: label guessed monitors.
+    var openMonitorWindowCount = 0 // PERSONAL-HOOK: Split becomes Merge while monitor windows are open.
+    var closeMonitorWindows: (() -> Void)? = nil // PERSONAL-HOOK: back to one window.
 }
 
 @MainActor
