@@ -629,3 +629,14 @@
 "Open monitor %ld in a fit window" = "Open monitor %ld in a fit window";
 "More options" = "More options";
 "After connecting, choose a remote monitor or open each monitor in its own fit window." = "After connecting, choose a remote monitor or open each monitor in its own fit window.";
+
+/* Personal: Interface size */
+"Appearance" = "Appearance";
+"Interface size" = "Interface size";
+"Small" = "Small";
+"Medium" = "Medium";
+"Large" = "Large";
+"Extra large" = "Extra large";
+"Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Scales Home, tabs and the session toolbar. Useful on large or distant screens.";
+"Show MacViewer in the menu bar" = "Show MacViewer in the menu bar";
+"Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Connect to recent computers from the menu bar. Closing the window keeps sessions running.";

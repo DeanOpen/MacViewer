@@ -629,3 +629,14 @@
 "Open monitor %ld in a fit window" = "Mở màn hình %ld riêng, vừa cửa sổ";
 "More options" = "Tùy chọn khác";
 "After connecting, choose a remote monitor or open each monitor in its own fit window." = "Sau khi kết nối, chọn màn hình từ xa hoặc mở từng màn hình trong cửa sổ riêng, hiển thị đầy đủ.";
+
+/* Personal: Interface size */
+"Appearance" = "Giao diện";
+"Interface size" = "Cỡ giao diện";
+"Small" = "Nhỏ";
+"Medium" = "Vừa";
+"Large" = "Lớn";
+"Extra large" = "Rất lớn";
+"Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Phóng to trang chính, thanh tab và thanh công cụ phiên. Hữu ích trên màn hình lớn hoặc khi ngồi xa.";
+"Show MacViewer in the menu bar" = "Hiện MacViewer trên thanh menu";
+"Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Kết nối máy gần đây ngay từ thanh menu. Đóng cửa sổ vẫn giữ các phiên đang chạy.";

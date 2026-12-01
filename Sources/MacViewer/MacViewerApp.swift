@@ -32,6 +32,7 @@ struct MacViewerApp: App {
                     agents.start()
                 }
                 .appLanguage()
+                .personalMetrics() // PERSONAL-HOOK: Interface size.
         }
         .windowStyle(.hiddenTitleBar)
         .defaultWindowSize(width: 1120, height: 800)
@@ -101,6 +102,7 @@ struct MacViewerSettings: View {
 
     private var general: some View {
         Form {
+            PersonalSettingsSection() // PERSONAL-HOOK: Interface size and menu bar icon.
             Section(header: Text("Language")) {
                 Picker("App language", selection: $language) {
                     ForEach(AppLanguage.allCases) { option in
