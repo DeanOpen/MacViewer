@@ -297,3 +297,52 @@ struct PersonalSessionWindowsTests {
         #expect(window?.isVisible == false)
     }
 }
+
+struct PersonalHomeLayoutTests {
+    @Test func hostingCardMovesBelowWhenTheWindowIsNarrowForTheSize() {
+        #expect(!PersonalHomeLayout.stacksHostingCard(width: 1120, scale: 1.0))
+        #expect(PersonalHomeLayout.stacksHostingCard(width: 1120, scale: 1.4))
+        #expect(!PersonalHomeLayout.stacksHostingCard(width: 2400, scale: 1.4))
+        #expect(PersonalHomeLayout.stacksHostingCard(width: 900, scale: 0.9))
+    }
+}
+
+@MainActor
+struct PersonalTabBarDoubleClickTests {
+    private final class FlippedView: NSView { override var isFlipped: Bool { true } }
+
+    private func window() -> NSWindow {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: CGRect(x: 200, y: 200, width: 600, height: 400),
+                              styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
+        window.contentView = FlippedView()
+        return window
+    }
+
+    private func doubleClick(in window: NSWindow, y: CGFloat) -> NSEvent {
+        NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 300, y: y), modifierFlags: [], timestamp: 0,
+                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 2, pressure: 1)!
+    }
+
+    @Test func doubleClickOnTheTabBarFillsTheDisplay() throws {
+        let window = window()
+        let observer = PersonalTitlebarObserver()
+        observer.titlebarHeight = 40
+        window.contentView?.addSubview(observer)
+        let defaults = freshDefaults()
+        // Window coordinates start at the bottom: 390 is inside the top 40 pt tab bar.
+        #expect(observer.handle(doubleClick(in: window, y: 390), defaults: defaults) == nil)
+        #expect(window.frame == window.screen?.visibleFrame)
+    }
+
+    @Test func doubleClickNearTheBottomStaysWithTheRemoteScreen() {
+        let window = window()
+        let observer = PersonalTitlebarObserver()
+        observer.titlebarHeight = 40
+        window.contentView?.addSubview(observer)
+        let before = window.frame
+        #expect(observer.handle(doubleClick(in: window, y: 10), defaults: freshDefaults()) != nil)
+        #expect(window.frame == before)
+    }
+}

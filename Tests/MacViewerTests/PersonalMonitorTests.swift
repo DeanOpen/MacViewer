@@ -122,15 +122,15 @@ struct PersonalMonitorTests {
     @Test("Only a double click on titlebar space fills the window; remote image clicks stay remote")
     func titlebarHitTesting() {
         #expect(PersonalWindowFit.titlebarDoubleClick(clickCount: 2, point: CGPoint(x: 200, y: 785),
-            contentHeight: 800, titlebarHeight: 40, isControl: false))
+            windowHeight: 800, titlebarHeight: 40, isControl: false))
         #expect(!PersonalWindowFit.titlebarDoubleClick(clickCount: 1, point: CGPoint(x: 200, y: 785),
-            contentHeight: 800, titlebarHeight: 40, isControl: false))
+            windowHeight: 800, titlebarHeight: 40, isControl: false))
         #expect(!PersonalWindowFit.titlebarDoubleClick(clickCount: 2, point: CGPoint(x: 200, y: 400),
-            contentHeight: 800, titlebarHeight: 40, isControl: false))
+            windowHeight: 800, titlebarHeight: 40, isControl: false))
         #expect(!PersonalWindowFit.titlebarDoubleClick(clickCount: 2, point: CGPoint(x: 40, y: 785),
-            contentHeight: 800, titlebarHeight: 40, isControl: false))
+            windowHeight: 800, titlebarHeight: 40, isControl: false))
         #expect(!PersonalWindowFit.titlebarDoubleClick(clickCount: 2, point: CGPoint(x: 200, y: 785),
-            contentHeight: 800, titlebarHeight: 40, isControl: true))
+            windowHeight: 800, titlebarHeight: 40, isControl: true))
     }
 
     @Test("Filling a window uses its display work area and sets remote scaling to fit")

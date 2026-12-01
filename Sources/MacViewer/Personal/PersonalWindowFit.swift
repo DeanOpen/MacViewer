@@ -4,10 +4,12 @@ import SwiftUI
 /// Deterministic maximize-to-work-area, independent of macOS's global titlebar setting.
 @MainActor
 enum PersonalWindowFit {
-    static func titlebarDoubleClick(clickCount: Int, point: CGPoint, contentHeight: CGFloat,
+    /// `point` is in window coordinates (origin bottom-left, never flipped), so the
+    /// tab bar is the top `titlebarHeight` points of the window.
+    static func titlebarDoubleClick(clickCount: Int, point: CGPoint, windowHeight: CGFloat,
                                     titlebarHeight: CGFloat, isControl: Bool) -> Bool {
-        clickCount == 2 && !isControl && point.x >= 78 && point.y >= contentHeight - titlebarHeight
-            && point.y <= contentHeight + 32
+        clickCount == 2 && !isControl && point.x >= 78 && point.y >= windowHeight - titlebarHeight
+            && point.y <= windowHeight
     }
 
     static func fill(_ window: NSWindow, defaults: UserDefaults = .standard) {
@@ -38,18 +40,23 @@ final class PersonalTitlebarObserver: NSView {
         stop()
         guard window != nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
-            guard let self, let window = self.window, event.window === window,
-                  let content = window.contentView else { return event }
-            let point = content.convert(event.locationInWindow, from: nil)
-            let target = content.hitTest(point)
-            if PersonalWindowFit.titlebarDoubleClick(clickCount: event.clickCount, point: point,
-                contentHeight: content.bounds.height, titlebarHeight: self.titlebarHeight,
-                isControl: target is NSControl) {
-                PersonalWindowFit.fill(window)
-                return nil
-            }
-            return event
+            self?.handle(event) ?? event
         }
+    }
+
+    /// Returns nil when the click was a titlebar double-click that filled the display.
+    func handle(_ event: NSEvent, defaults: UserDefaults = .standard) -> NSEvent? {
+        guard let window, event.window === window else { return event }
+        // SwiftUI's content view is flipped; window coordinates are not.
+        let point = event.locationInWindow
+        let target = window.contentView?.superview?.hitTest(point)
+        if PersonalWindowFit.titlebarDoubleClick(clickCount: event.clickCount, point: point,
+            windowHeight: window.frame.height, titlebarHeight: titlebarHeight,
+            isControl: target is NSControl) {
+            PersonalWindowFit.fill(window, defaults: defaults)
+            return nil
+        }
+        return event
     }
 
     func stop() {

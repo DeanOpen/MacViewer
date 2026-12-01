@@ -58,10 +58,41 @@ Không có lịch tự cập nhật, tự push, tự merge vào main hoặc tự
 
 Các bài kiểm thử tổng hợp không thay thế phần kiểm chứng này với UltraViewer/MacViewer đang chạy trên máy bên kia.
 
-## Công cụ thường dùng và thanh tiêu đề
+## Thanh công cụ phiên (một hàng)
 
-Thanh chính ưu tiên chọn màn hình, mở riêng từng màn hình hoặc tất cả, Vừa cửa sổ, toàn màn hình, điều khiển bàn phím/chuột, chat, gửi tệp, chia sẻ clipboard và ngắt kết nối. Mỗi nút có tên; không dùng hai biểu tượng Fit/con trỏ đơn lẻ như trước.
+`Màn hình: Tất cả | 1 | 2  ⧉ Tách` · `Xem ▾` · `Thao tác ▾` · `Chat & Tệp ▾` · `Clipboard` · nút **Chỉ xem / Đang điều khiển** · **Ngắt kết nối**.
 
-**Tùy chọn khác** mặc định đóng, chứa 100%, làm mượt, con trỏ, wallpaper, ánh xạ phím, nhả phím, lịch sử clipboard, âm thanh/âm lượng, chất lượng ảnh, chụp/quay và lệnh máy từ xa. Đây là cách trình bày cuối theo yêu cầu thu gọn của người dùng; không đưa tất cả mục nâng cao lên thanh chính. Khởi động lại và đổi chiều vẫn có xác nhận.
+- Hàng màn hình chỉ hiện khi máy bên kia có từ 2 màn hình. **Tách** mở mỗi màn hình trong một cửa sổ fit; nhấp phải một số để mở riêng màn đó.
+- **Xem**: Vừa cửa sổ / Kích thước thật / Điểm ảnh gốc, làm mượt, con trỏ, wallpaper, mở từng màn hình, sắp xếp cửa sổ màn hình, toàn màn hình, mở máy này trong cửa sổ mới.
+- **Thao tác**: Ctrl-Alt-Delete, khóa, khởi động lại (có xác nhận), nhả phím, gửi phím ⌘, ⌘ thành Ctrl, chất lượng ảnh, âm thanh và âm lượng, đổi chiều điều khiển.
+- **Chat & Tệp** (kèm số tin chưa đọc): chat, gửi tệp, chụp và quay màn hình, thư mục ảnh chụp.
+- Trước khi kết nối xong, thanh chỉ có tên máy và nút **Hủy**.
 
-Nhấp đôi vùng trống trên thanh tiêu đề: cửa sổ lấp đầy `visibleFrame` của màn hình Mac hiện tại, đồng thời ảnh remote chuyển về Fit. Áp dụng cửa sổ chính và cửa sổ màn hình riêng; không đổi cài đặt double-click toàn hệ thống. Đây là phóng cửa sổ trong desktop hiện tại, không tạo Space toàn màn hình.
+## Kích thước hiển thị
+
+- **Kích thước thật**: 1 pixel máy bên kia = 1 điểm trên Mac. Màn 1080p bên kia hiện đúng cỡ thật trên Retina.
+- **Điểm ảnh gốc**: 1 pixel máy bên kia = 1 pixel vật lý (cách cũ của upstream; trên Retina nhỏ bằng một nửa).
+
+## Trang chính và kết nối lại
+
+- Không giới hạn chiều rộng. **Máy tính của tôi**: bấm một lần là kết nối bằng mật khẩu đã lưu, hoặc hiện tab nếu đang mở.
+- Mật khẩu đã lưu bị từ chối: tab tự đóng, ô của máy đó hỏi mật khẩu mới. Không tự thử lại, vì máy Windows có thể khóa khi sai nhiều lần. Mật khẩu cũ giữ đến khi mật khẩu mới kết nối được.
+- Nhấp phải ô: kết nối bằng mật khẩu khác, đổi tên, quên mật khẩu đã lưu, xóa khỏi lịch sử.
+- ⌘L: về trang chính và nhảy vào ô ID.
+- **Cài đặt › Giao diện › Cỡ giao diện**: Nhỏ / Vừa / Lớn / Rất lớn, áp dụng cho trang chính, tab và thanh công cụ.
+
+## Thanh menu và vòng đời app
+
+- Biểu tượng trên thanh menu liệt kê phiên đang mở và máy quen; bấm là hiện hoặc kết nối. Tắt trong Cài đặt.
+- Khi biểu tượng bật: đóng cửa sổ chính chỉ ẩn nó, phiên vẫn chạy. Bấm biểu tượng Dock hoặc **Mở MacViewer** để hiện lại. Thoát khi còn phiên đang mở sẽ hỏi một lần.
+
+## Tách tab ra cửa sổ riêng
+
+- Kéo tab ra ngoài cửa sổ, nhấp phải tab › **Mở trong cửa sổ mới**, menu **Xem**, hoặc ⌃⌥⌘N. Cửa sổ mở trên màn hình đang thả chuột, hoặc trên màn hình khác với cửa sổ chính.
+- Tab vẫn nằm trên thanh tab, có biểu tượng cửa sổ; bấm vào thì đưa cửa sổ đó lên trước.
+- Đóng cửa sổ riêng: phiên quay về tab, **không** ngắt kết nối. Ngắt kết nối thì đóng luôn cửa sổ riêng và các cửa sổ màn hình.
+- Phím tắt menu Xem (⌃⌥⌘…) vẫn tác động lên tab đang chọn trong cửa sổ chính; trong cửa sổ riêng hãy dùng thanh công cụ của nó.
+
+## Thanh tiêu đề
+
+Nhấp đôi vùng trống trên thanh tiêu đề: cửa sổ lấp đầy `visibleFrame` của màn hình Mac hiện tại, đồng thời ảnh remote chuyển về Fit. Áp dụng cho cửa sổ chính, cửa sổ phiên tách riêng và cửa sổ màn hình riêng.

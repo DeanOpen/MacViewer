@@ -12,4 +12,4 @@ User instructions take precedence. This checkout keeps DeanOpen/MacViewer as the
 
 The report `personal/RESEARCH-2026-12-01.md` distinguishes verified source behavior from pending validation with a real two-monitor remote peer.
 
-- Prioritize frequent, named controls in the main remote toolbar. Keep infrequent options in an explicitly labeled, initially collapsed More options section. Do not show a wall of disabled tools before connection. Double-clicking titlebar space fills the current display work area and switches the remote image to fit.
+- The session toolbar is one row: monitor segment and Split on the bar, then named menus (View, Actions, Chat & Files), Clipboard, the control switch and Disconnect. Every control has a text label. Do not show a wall of disabled tools before connection. Double-clicking titlebar space fills the current display work area and switches the remote image to fit.

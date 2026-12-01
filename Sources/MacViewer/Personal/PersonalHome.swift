@@ -13,6 +13,11 @@ extension PersonalReconnect {
     }
 }
 
+enum PersonalHomeLayout {
+    /// Connect row (~640 pt) plus the sharing column (330 pt) and gaps, at this scale.
+    static func stacksHostingCard(width: CGFloat, scale: CGFloat) -> Bool { width < 1040 * scale }
+}
+
 /// Home that fills the window: connect row on top, familiar computers as the
 /// main grid, sharing this Mac in a side column.
 struct PersonalHome: View {
@@ -29,16 +34,27 @@ struct PersonalHome: View {
     private enum Field { case partner, password }
 
     var body: some View {
-        ScrollView {
-            HStack(alignment: .top, spacing: metrics.size(20)) {
-                VStack(alignment: .leading, spacing: metrics.size(24)) {
-                    connectRow
-                    computers
+        GeometryReader { geometry in
+            ScrollView {
+                if PersonalHomeLayout.stacksHostingCard(width: geometry.size.width, scale: metrics.scale) {
+                    VStack(alignment: .leading, spacing: metrics.size(24)) {
+                        connectRow
+                        hostingCard.frame(maxWidth: metrics.size(520)).fixedSize(horizontal: false, vertical: true)
+                        computers
+                    }
+                    .padding(metrics.size(24))
+                } else {
+                    HStack(alignment: .top, spacing: metrics.size(20)) {
+                        VStack(alignment: .leading, spacing: metrics.size(24)) {
+                            connectRow
+                            computers
+                        }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                        hostingCard.frame(width: metrics.size(330)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(metrics.size(24))
                 }
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                hostingCard.frame(width: metrics.size(330)).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(metrics.size(24))
         }
         .scrollBouncesOnlyWhenNeeded()
         .background(Palette.page)
@@ -64,13 +80,14 @@ struct PersonalHome: View {
                         .focusOnRequest($focus, equals: .partner)
                         .submitAction { focus = .password }
                 }
+                .frame(minWidth: metrics.size(220))
                 field(symbol: "key") {
                     SecureField("Password from Windows", text: $model.password)
                         .font(metrics.font(15))
                         .focusOnRequest($focus, equals: .password)
                         .submitAction { if model.canConnect { sessions.connectFromForm() } }
                 }
-                .frame(maxWidth: metrics.size(260))
+                .frame(minWidth: metrics.size(160), maxWidth: metrics.size(260))
                 Button(action: sessions.connectFromForm) {
                     Text(LocalizedStringKey(sessions.activeSession(for: model.partnerID) != nil ? "Show" : "Connect"))
                         .font(metrics.font(14, weight: .semibold))
