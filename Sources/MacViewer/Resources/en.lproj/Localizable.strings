@@ -687,3 +687,16 @@
 "Merge" = "Merge";
 "Close the monitor windows and view this computer in one window again" = "Close the monitor windows and view this computer in one window again";
 "Close monitor windows" = "Close monitor windows";
+
+/* Personal: session tools */
+"Lock" = "Lock";
+"Ctrl-Alt-Del" = "Ctrl-Alt-Del";
+"Turn on Control to use this." = "Turn on Control to use this.";
+"Connect to a computer to use this." = "Connect to a computer to use this.";
+"%ld files to accept" = "%ld files to accept";
+"%ld files" = "%ld files";
+"Show file transfers in chat" = "Show file transfers in chat";
+"Lock the remote screen (⌃⌥⌘L)" = "Lock the remote screen (⌃⌥⌘L)";
+"Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Send Ctrl-Alt-Delete (⌃⌥⌘⌫)";
+"Open chat" = "Open chat";
+"Drag to resize the chat" = "Drag to resize the chat";

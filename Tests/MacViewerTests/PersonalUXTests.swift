@@ -459,3 +459,78 @@ struct PersonalUnsplitTests {
         #expect(changes > 0)
     }
 }
+
+@MainActor
+struct PersonalSessionToolsTests {
+    @Test func remoteActionsExplainWhyTheyAreOff() {
+        #expect(PersonalRemoteActions.disabledReason(isConnected: true, allowsControl: true, controlEnabled: true) == nil)
+        #expect(PersonalRemoteActions.disabledReason(isConnected: true, allowsControl: true, controlEnabled: false)
+                == L("Turn on Control to use this."))
+        #expect(PersonalRemoteActions.disabledReason(isConnected: true, allowsControl: false, controlEnabled: false)
+                == L("The other computer has not allowed keyboard and mouse control."))
+        #expect(PersonalRemoteActions.disabledReason(isConnected: false, allowsControl: true, controlEnabled: true) != nil)
+    }
+
+    @Test func transferSummaryCountsActiveFilesAndProgress() {
+        func transfer(_ id: String, out: Bool, size: Int64, bytes: Int64, _ state: SessionFileTransfer.State) -> SessionFileTransfer {
+            SessionFileTransfer(id: id, name: id, size: size, isOutgoing: out, bytes: bytes, state: state)
+        }
+        #expect(PersonalTransferSummary(transfers: []) == nil)
+        #expect(PersonalTransferSummary(transfers: [transfer("a", out: true, size: 10, bytes: 10, .completed)]) == nil)
+        let sending = PersonalTransferSummary(transfers: [
+            transfer("a", out: true, size: 100, bytes: 50, .transferring),
+            transfer("b", out: true, size: 100, bytes: 40, .transferring),
+            transfer("c", out: false, size: 5, bytes: 5, .completed),
+        ])
+        #expect(sending?.title == "↑ " + LF("%ld files", 2) + " · 45%")
+        let offer = PersonalTransferSummary(transfers: [transfer("d", out: false, size: 9, bytes: 0, .offered)])
+        #expect(offer?.title == LF("%ld files to accept", 1))
+        #expect(offer?.needsAttention == true)
+        #expect(sending?.needsAttention == false)
+    }
+
+    @Test func chatWidthStaysUsable() {
+        #expect(PersonalChatLayout.clampedWidth(100) == 240)
+        #expect(PersonalChatLayout.clampedWidth(400) == 400)
+        #expect(PersonalChatLayout.clampedWidth(2000) == 640)
+    }
+
+    @Test func previewShowsIncomingTextOnly() {
+        #expect(PersonalChatPreview.text(for: SessionChatMessage(text: "xin chào", isOutgoing: false)) == "xin chào")
+        #expect(PersonalChatPreview.text(for: SessionChatMessage(text: "me", isOutgoing: true)) == nil)
+        let long = String(repeating: "a", count: 300)
+        #expect(PersonalChatPreview.text(for: SessionChatMessage(text: long, isOutgoing: false))?.count == 121)
+    }
+}
+
+@MainActor
+struct PersonalToolbarWidthTests {
+    private func width(scale: CGFloat) throws -> CGFloat {
+        _ = NSApplication.shared
+        let monitors = try RemoteControlCommands.monitors(from: Data("0:0:1920:1080|1920:0:3840:1080|".utf8))
+        let callbacks = RemoteSessionToolbarCallbacks(
+            home: {}, disconnect: {}, releaseInput: {}, secureAttention: {}, lockScreen: {}, restart: {},
+            setImageQuality: { _ in }, toggleChat: {}, monitors: monitors, selectedMonitor: 0, selectMonitor: { _ in },
+            openMonitorWindows: {}, openMonitorWindow: { _ in }, monitorsEstimated: true)
+        let toolbar = PersonalSessionToolbar(
+            peerName: "L-VNHC-HUONGD01", isConnected: true, allowsControl: true,
+            controlEnabled: .constant(true), displayScale: .constant(.fit), smoothScaling: .constant(true),
+            forwardShortcuts: .constant(true), imageQuality: .constant(.automatic),
+            tools: SessionToolsModel(), capture: RemoteCaptureController(), hasImage: true,
+            currentImage: { nil }, callbacks: callbacks)
+        let host = NSHostingView(rootView: toolbar.fixedSize().environment(\.personalMetrics, PersonalMetrics(scale: scale)))
+        return host.fittingSize.width
+    }
+
+    @Test func toolbarFitsOneRowAtMediumSize() throws {
+        let medium = try width(scale: 1.0)
+        #expect(medium > 600, "the toolbar must actually be measured")
+        #expect(medium <= 1000)
+    }
+
+    @Test func toolbarWrapsWhenTheWindowIsTooNarrow() {
+        #expect(!PersonalToolbarLayout.usesTwoRows(ideal: 980, available: 1120))
+        #expect(PersonalToolbarLayout.usesTwoRows(ideal: 1380, available: 1120))
+        #expect(!PersonalToolbarLayout.usesTwoRows(ideal: 980, available: 0), "unmeasured width keeps one row")
+    }
+}

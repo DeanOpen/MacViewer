@@ -8,6 +8,9 @@ enum PersonalToolbarLayout {
         monitors.count < 2 ? [] : [0] + monitors.map(\.index)
     }
 
+    /// Wrap onto a second row only when one row would be cut off.
+    static func usesTwoRows(ideal: CGFloat, available: CGFloat) -> Bool { available > 0 && ideal > available }
+
     static func splitTitle(openWindows: Int) -> String { L(openWindows > 0 ? "Merge" : "Split") }
 
     static func monitorsTitle(estimated: Bool) -> String {
@@ -46,13 +49,17 @@ struct PersonalSessionToolbar: View {
     private var canCapture: Bool { isConnected && hasImage && !capture.isSaving }
     private var viewMode: PersonalViewMode { .current(scale: displayScale, pointSized: pointSized) }
 
+    @State private var idealWidth: CGFloat = 0
+    @State private var availableWidth: CGFloat = 0
+
     var body: some View {
-        HStack(spacing: metrics.size(10)) {
-            if isConnected { connectedItems } else { connectingItems }
-        }
-        .font(metrics.font(12)).buttonStyle(.borderless)
-        .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(36))
-        .frame(maxWidth: .infinity, alignment: .leading).barBackground()
+        content
+            .font(metrics.font(12)).buttonStyle(.borderless)
+            .padding(.horizontal, metrics.size(10)).frame(minHeight: metrics.size(36))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GeometryReader { Color.clear.preference(key: AvailableWidthKey.self, value: $0.size.width) })
+            .onPreferenceChange(AvailableWidthKey.self) { availableWidth = $0 }
+            .barBackground()
         .sheet(isPresented: $showCustomQuality) { customQualitySheet }
         .appDialog(LF("Restart %@?", peerName), isPresented: $confirmRestart, confirmation: true,
                    message: L("The remote session will disconnect. Unsaved work on that computer may be lost."),
@@ -61,6 +68,32 @@ struct PersonalSessionToolbar: View {
         .appDialog(L("Capture failed"), isPresented: Binding(
             get: { capture.errorMessage != nil }, set: { if !$0 { capture.clearError() } }),
                    message: capture.errorMessage, buttons: [.cancel(L("OK"), action: capture.clearError)])
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !isConnected {
+            HStack(spacing: metrics.size(10)) { connectingItems }
+        } else if PersonalToolbarLayout.usesTwoRows(ideal: idealWidth + metrics.size(20), available: availableWidth) {
+            VStack(alignment: .leading, spacing: metrics.size(4)) {
+                HStack(spacing: metrics.size(10)) { leadingItems }
+                HStack(spacing: metrics.size(10)) { Spacer(minLength: 0); trailingItems }
+            }
+            .padding(.vertical, metrics.size(4))
+            .background(measuringRow)
+        } else {
+            HStack(spacing: metrics.size(10)) { leadingItems; Spacer(minLength: 8); trailingItems }
+                .background(measuringRow)
+        }
+    }
+
+    /// The single-row width, measured off screen.
+    private var measuringRow: some View {
+        HStack(spacing: metrics.size(10)) { leadingItems; trailingItems }
+            .fixedSize().hidden().allowsHitTesting(false)
+            .background(GeometryReader { Color.clear.preference(key: IdealWidthKey.self, value: $0.size.width) })
+            .onPreferenceChange(IdealWidthKey.self) { idealWidth = $0 }
+            .frame(width: 0, height: 0).clipped()
     }
 
     @ViewBuilder
@@ -73,14 +106,29 @@ struct PersonalSessionToolbar: View {
     }
 
     @ViewBuilder
-    private var connectedItems: some View {
+    private var leadingItems: some View {
         monitorSegment
         menu("View", symbol: "eye", build: buildViewMenu)
         menu("Actions", symbol: "bolt", build: buildActionsMenu)
         menu(PersonalToolbarLayout.chatTitle(unread: callbacks.unreadChat), symbol: "bubble.left.and.bubble.right",
              build: buildChatMenu)
         SessionClipboardButton(tools: tools)
-        Spacer(minLength: 8)
+        if let transfers = PersonalTransferSummary(transfers: Array(tools.transfers.values)) {
+            Button { callbacks.releaseInput(); callbacks.toggleChat?() } label: {
+                Text(transfers.title).digitsMonospaced()
+                    .foregroundColor(transfers.needsAttention ? .white : .primary)
+                    .padding(.horizontal, metrics.size(8)).frame(height: metrics.size(22))
+                    .shapeBackground(transfers.needsAttention ? Color.orange : Color.primary.opacity(0.07),
+                                     in: RoundedRectangle(cornerRadius: 6))
+            }
+            .help("Show file transfers in chat")
+        }
+    }
+
+    @ViewBuilder
+    private var trailingItems: some View {
+        remoteAction("Ctrl-Alt-Del", symbol: "command", action: callbacks.secureAttention)
+        remoteAction("Lock", symbol: "lock", action: callbacks.lockScreen)
         controlSwitch
         Button(action: callbacks.disconnect) {
             Label("Disconnect", systemImage: "power").foregroundColor(.red)
@@ -97,10 +145,11 @@ struct PersonalSessionToolbar: View {
         let segments = PersonalToolbarLayout.monitorSegments(callbacks.monitors)
         if !segments.isEmpty {
             HStack(spacing: metrics.size(4)) {
-                Label(PersonalToolbarLayout.monitorsTitle(estimated: callbacks.monitorsEstimated), systemImage: "display.2")
-                    .labelStyle(.titleAndIcon).foregroundColor(.secondary)
-                    .help(callbacks.monitorsEstimated
-                          ? L("This computer did not report its monitors. MacViewer splits the desktop into equal parts.") : "")
+                Image(systemName: "display.2").foregroundColor(.secondary)
+                    .help(PersonalToolbarLayout.monitorsTitle(estimated: callbacks.monitorsEstimated)
+                          + (callbacks.monitorsEstimated
+                             ? "\n" + L("This computer did not report its monitors. MacViewer splits the desktop into equal parts.") : ""))
+                    .accessibilityLabel(PersonalToolbarLayout.monitorsTitle(estimated: callbacks.monitorsEstimated))
                 HStack(spacing: 1) {
                     ForEach(segments, id: \.self) { index in segment(index) }
                 }
@@ -248,6 +297,21 @@ struct PersonalSessionToolbar: View {
 
     // MARK: Control
 
+    @ViewBuilder
+    private func remoteAction(_ title: String, symbol: String, action: (() -> Void)?) -> some View {
+        if let action {
+            let reason = PersonalRemoteActions.disabledReason(isConnected: isConnected, allowsControl: allowsControl,
+                                                              controlEnabled: controlEnabled)
+            Button { callbacks.releaseInput(); action() } label: {
+                Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
+                    .padding(.horizontal, metrics.size(8)).frame(height: metrics.size(24))
+                    .shapeBackground(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+            }
+            .disabled(reason != nil)
+            .help(reason ?? (title == "Lock" ? L("Lock the remote screen (⌃⌥⌘L)") : L("Send Ctrl-Alt-Delete (⌃⌥⌘⌫)")))
+        }
+    }
+
     private var controlSwitch: some View {
         Button { controlEnabled.toggle() } label: {
             HStack(spacing: 6) {
@@ -315,4 +379,14 @@ extension PersonalSessionToolbar: @preconcurrency Equatable {
             && lhs.callbacks.openMonitorWindowCount == rhs.callbacks.openMonitorWindowCount
             && (lhs.callbacks.openInNewWindow == nil) == (rhs.callbacks.openInNewWindow == nil)
     }
+}
+
+private struct AvailableWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct IdealWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

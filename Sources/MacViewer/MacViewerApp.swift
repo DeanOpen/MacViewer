@@ -397,6 +397,14 @@ struct RemoteSessionCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.control, .option, .command])
                 .disabled(model.phase != .connected)
             Divider()
+            // PERSONAL-HOOK: Ctrl-Alt-Delete and Lock from the keyboard; ⌃⌥⌘ keys are never forwarded.
+            Button(L("Send Ctrl-Alt-Delete")) { model.releaseRemoteInput(); model.performRemoteAction(.controlAltDelete) }
+                .keyboardShortcut(.delete, modifiers: [.control, .option, .command])
+                .disabled(!model.controlEnabled || model.phase != .connected)
+            Button(L("Lock remote screen")) { model.releaseRemoteInput(); model.performRemoteAction(.lockScreen) }
+                .keyboardShortcut("l", modifiers: [.control, .option, .command])
+                .disabled(!model.controlEnabled || model.phase != .connected)
+            Divider()
             Button(L("Toggle Full Screen")) { model.releaseRemoteInput(); NSApp.keyWindow?.toggleFullScreen(nil) }
                 .keyboardShortcut("f", modifiers: [.control, .command])
             // PERSONAL-HOOK: detach the shown session into its own window.

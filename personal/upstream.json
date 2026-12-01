@@ -16,6 +16,7 @@
     "Sources/MacViewer/Resources/en.lproj/Localizable.strings",
     "Sources/MacViewer/Resources/vi.lproj/Localizable.strings",
     "Sources/MacViewer/ConnectionView.swift",
-    "Sources/MacViewer/MacViewerApp.swift"
+    "Sources/MacViewer/MacViewerApp.swift",
+    "Sources/MacViewer/SessionToolsView.swift"
   ]
 }

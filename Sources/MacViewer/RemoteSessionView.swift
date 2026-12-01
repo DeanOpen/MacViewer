@@ -17,6 +17,7 @@ struct RemoteSessionView: View {
     @AppStorage(RemoteSessionCommands.toolbarKey) private var showSessionToolbar = true
     @AppStorage(RemoteSessionCommands.chatSidebarKey) private var showChatSidebar = false
     @State private var remoteImageQuality: RemoteImageQuality = .automatic
+    @AppStorage(PersonalChatLayout.widthKey) private var chatWidth = 300.0 // PERSONAL-HOOK: resizable chat.
     @State private var readMessages = 0
     @State private var remoteWallpaperVisible = true
     @State private var confirmSideSwitch = false
@@ -157,6 +158,9 @@ struct RemoteSessionView: View {
                                              smoothScaling: smoothScreen, scrollSensitivity: scrollSensitivity,
                                              inputEnabled: model.controlEnabled,
                                              onSessionDigit: selectMonitorFromDigit, onInput: model.send)
+                            // PERSONAL-HOOK: drop files on the remote screen to send them.
+                            .modifier(PersonalRemoteDropTarget(tools: model.tools,
+                                peerName: model.partnerName(model.partnerID) ?? model.remoteInfo?.displayName ?? model.partnerID))
                     } else {
                         SessionProgressView(phase: model.phase, status: model.status, error: model.errorMessage,
                                             cancel: close,
@@ -165,12 +169,19 @@ struct RemoteSessionView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .overlay(Group { if !showChatSidebar { chatEdgeTab } }, alignment: .trailing)
+                // PERSONAL-HOOK: preview of a new message while chat is closed.
+                .overlay(PersonalChatPreviewBubble(tools: model.tools, chatOpen: showChatSidebar, open: toggleChatSidebar)
+                    .padding(.trailing, 44).padding(.top, 12), alignment: .topTrailing)
                 if showChatSidebar {
-                    Divider()
-                    chatSidebar.frame(width: 300).transition(.move(edge: .trailing))
+                    Divider().overlay(PersonalChatResizeHandle(width: $chatWidth)) // PERSONAL-HOOK: resizable chat.
+                    chatSidebar.frame(width: PersonalChatLayout.clampedWidth(CGFloat(chatWidth))).transition(.move(edge: .trailing))
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: showChatSidebar)
+            // PERSONAL-HOOK: an incoming file opens chat so it can be saved.
+            .onChange(of: model.tools.transfers.values.filter { $0.state == .offered }.count) { offers in
+                if offers > 0, !showChatSidebar { toggleChatSidebar() }
+            }
             .onChange(of: showChatSidebar) { shown in
                 if shown { readMessages = model.tools.messages.count }
             }

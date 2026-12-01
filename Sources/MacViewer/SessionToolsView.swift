@@ -60,6 +60,7 @@ struct SessionToolsButton: View {
 @MainActor
 struct SessionToolsView: View {
     @ObservedObject var tools: SessionToolsModel
+    @Environment(\.personalMetrics) private var personalMetrics // PERSONAL-HOOK: chat follows Interface size.
     let peerName: String
     @State private var isDropTargeted = false
 
@@ -81,7 +82,7 @@ struct SessionToolsView: View {
             transcript
             if let error = tools.errorMessage {
                 Label(L(error), systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 11)).foregroundColor(.red).lineLimit(2)
+                    .font(personalMetrics.font(11)).foregroundColor(.red).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10).padding(.vertical, 5)
             }
@@ -111,12 +112,12 @@ struct SessionToolsView: View {
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 6) {
             Button(action: chooseFiles) {
-                Image(systemName: "paperclip").font(.system(size: 14)).frame(width: 24, height: 24)
+                Image(systemName: "paperclip").font(personalMetrics.font(14)).frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless).disabled(!tools.canTransferFiles)
             .help("Send a file (or drag it here)")
             draftField
-                .font(.system(size: 12)).textFieldStyle(.plain)
+                .font(personalMetrics.font(12)).textFieldStyle(.plain)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .shapeBackground(Color(NSColor.textBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
                 .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.quaternaryLabel))
@@ -124,7 +125,7 @@ struct SessionToolsView: View {
                 .submitAction { if canSend { tools.sendDraft() } }
                 .onChange(of: tools.draft) { _ in tools.draftChanged() }
             Button { tools.sendDraft() } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.system(size: 22))
+                Image(systemName: "arrow.up.circle.fill").font(personalMetrics.font(22))
                     .foregroundColor(canSend ? Color.accentColor : Color.secondary.opacity(0.5))
             }
             .buttonStyle(.borderless).disabled(!canSend)
@@ -148,9 +149,9 @@ struct SessionToolsView: View {
             .shapeBackground(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             .overlay(
                 VStack(spacing: 6) {
-                    Image(systemName: tools.canTransferFiles ? "arrow.down.doc.fill" : "nosign").font(.system(size: 26))
+                    Image(systemName: tools.canTransferFiles ? "arrow.down.doc.fill" : "nosign").font(personalMetrics.font(26))
                     Text(tools.canTransferFiles ? LF("Drop to send to %@", peerName) : L("Files can't be sent right now."))
-                        .font(.system(size: 12, weight: .medium)).multilineTextAlignment(.center)
+                        .font(personalMetrics.font(12, weight: .medium)).multilineTextAlignment(.center)
                 }
                 .foregroundColor(tools.canTransferFiles ? Color.accentColor : Color.secondary)
                 .padding()
@@ -163,7 +164,7 @@ struct SessionToolsView: View {
         HStack(spacing: 6) {
             Image(systemName: "doc.on.clipboard").foregroundColor(.secondary)
             Text("Clipboard sharing is off. Text copied on one computer can't be pasted on the other.")
-                .font(.system(size: 10)).foregroundColor(.secondary)
+                .font(personalMetrics.font(10)).foregroundColor(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Turn On") { tools.setClipboardEnabled(true) }
@@ -229,10 +230,10 @@ struct SessionToolsView: View {
 
     private var emptyState: some View {
         VStack(spacing: 8) {
-            Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 28)).foregroundColor(.tertiaryLabel)
-            Text(LF("Chat with %@", peerName)).font(.system(size: 12, weight: .semibold))
+            Image(systemName: "bubble.left.and.bubble.right").font(personalMetrics.font(28)).foregroundColor(.tertiaryLabel)
+            Text(LF("Chat with %@", peerName)).font(personalMetrics.font(12, weight: .semibold))
             Text("Messages and files appear here. Drag files onto the chat to send them.")
-                .font(.system(size: 11)).foregroundColor(.secondary).multilineTextAlignment(.center)
+                .font(personalMetrics.font(11)).foregroundColor(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity).padding(.vertical, 40).padding(.horizontal, 12)
     }
@@ -242,13 +243,13 @@ struct SessionToolsView: View {
             Text(message.isOutgoing ? L("You") : peerName).fontWeight(.semibold)
             Text(Self.timeFormatter.string(from: message.timestamp)).digitsMonospaced()
         }
-        .font(.system(size: 10)).foregroundColor(.secondary)
+        .font(personalMetrics.font(10)).foregroundColor(.secondary)
         .padding(.horizontal, 4)
     }
 
     private func bubble(_ message: SessionChatMessage) -> some View {
         Text(message.text)
-            .font(.system(size: 12)).selectableText()
+            .font(personalMetrics.font(12)).selectableText()
             .foregroundColor(message.isOutgoing ? Color.white : Color.primary)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .shapeBackground(message.isOutgoing ? Color.accentColor : Color(NSColor.controlBackgroundColor),
@@ -263,10 +264,10 @@ struct SessionToolsView: View {
 
     private var typingIndicator: some View {
         HStack(spacing: 5) {
-            Image(systemName: "ellipsis").font(.system(size: 12, weight: .bold))
+            Image(systemName: "ellipsis").font(personalMetrics.font(12, weight: .bold))
                 .padding(.horizontal, 10).padding(.vertical, 7)
                 .shapeBackground(Color(NSColor.controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            Text(LF("%@ is typing…", peerName)).font(.system(size: 10))
+            Text(LF("%@ is typing…", peerName)).font(personalMetrics.font(10))
         }
         .foregroundColor(.secondary).padding(.top, 4)
     }
@@ -281,12 +282,12 @@ struct SessionToolsView: View {
                 Image(nsImage: NSWorkspace.shared.icon(for: .init(filenameExtension: fileExtension) ?? .data))
                     .resizable().frame(width: 32, height: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(transfer.name).font(.system(size: 12, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                    Text(transfer.name).font(personalMetrics.font(12, weight: .medium)).lineLimit(1).truncationMode(.middle)
                     HStack(spacing: 4) {
                         statusIcon(transfer)
                         Text(fileStatus(transfer, size: size)).lineLimit(2)
                     }
-                    .font(.system(size: 10)).foregroundColor(statusColor(transfer))
+                    .font(personalMetrics.font(10)).foregroundColor(statusColor(transfer))
                 }
                 Spacer(minLength: 0)
             }

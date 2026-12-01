@@ -687,3 +687,16 @@
 "Merge" = "Gộp lại";
 "Close the monitor windows and view this computer in one window again" = "Đóng các cửa sổ màn hình và xem máy này lại trong một cửa sổ";
 "Close monitor windows" = "Đóng các cửa sổ màn hình";
+
+/* Personal: session tools */
+"Lock" = "Khóa";
+"Ctrl-Alt-Del" = "Ctrl-Alt-Del";
+"Turn on Control to use this." = "Bật điều khiển để dùng.";
+"Connect to a computer to use this." = "Kết nối tới máy tính để dùng.";
+"%ld files to accept" = "%ld tệp chờ nhận";
+"%ld files" = "%ld tệp";
+"Show file transfers in chat" = "Xem tệp đang truyền trong chat";
+"Lock the remote screen (⌃⌥⌘L)" = "Khóa màn hình máy từ xa (⌃⌥⌘L)";
+"Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Gửi Ctrl-Alt-Delete (⌃⌥⌘⌫)";
+"Open chat" = "Mở chat";
+"Drag to resize the chat" = "Kéo để đổi độ rộng khung chat";
