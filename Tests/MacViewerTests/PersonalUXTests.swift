@@ -68,3 +68,128 @@ struct PersonalToolbarTests {
         #expect(PersonalToolbarLayout.chatTitle(unread: 120) == L("Chat & Files") + " (99+)")
     }
 }
+
+@MainActor
+struct PersonalReconnectTests {
+    private let id = "111222333"
+
+    private func make(_ name: String = #function, rememberPartners: Bool = true)
+        -> (PersonalReconnect, SessionsModel, ReconnectTestAdapter, ReconnectTestCredentials) {
+        let defaults = freshDefaults(name)
+        defaults.set(rememberPartners, forKey: ConnectionModel.rememberPartnersKey)
+        let adapter = ReconnectTestAdapter()
+        let credentials = ReconnectTestCredentials()
+        let build = { ConnectionModel(adapter: adapter, defaults: defaults, credentials: credentials) }
+        let sessions = SessionsModel(form: build(), makeModel: build)
+        return (PersonalReconnect(sessions: sessions), sessions, adapter, credentials)
+    }
+
+    private func settle(_ predicate: () -> Bool) async throws {
+        for _ in 0..<200 {
+            if predicate() { return }
+            await Task.yield()
+        }
+        try #require(predicate())
+    }
+
+    private func info() -> RemoteSessionInfo {
+        RemoteSessionInfo(partnerID: id, allowsRemoteInput: true, monitors: [], virtualLeft: 0, virtualTop: 0)
+    }
+
+    @Test func tapWithoutSavedPasswordAsksOnTile() {
+        let (reconnect, sessions, adapter, _) = make()
+        reconnect.tap(id)
+        #expect(reconnect.state(for: id) == .needsPassword(error: nil))
+        #expect(sessions.sessions.isEmpty)
+        #expect(sessions.formError == nil)
+        #expect(adapter.connections == 0)
+    }
+
+    @Test func wrongPasswordClosesTabAndAsks() async throws {
+        let (reconnect, sessions, adapter, credentials) = make()
+        credentials.values[id] = "old"
+        reconnect.tap(id)
+        #expect(sessions.sessions.count == 1)
+        #expect(reconnect.state(for: id) == .connecting)
+        try await settle { adapter.continuations.count == 1 }
+        adapter.continuations[0].finish(throwing: UltraViewerRelaySession.Failure.wrongPassword)
+        try await settle { sessions.sessions.isEmpty }
+        #expect(sessions.selected == nil)
+        guard case let .needsPassword(error) = reconnect.state(for: id) else {
+            Issue.record("expected password prompt, got \(reconnect.state(for: id))"); return
+        }
+        #expect(error != nil)
+        #expect(adapter.connections == 1)
+        #expect(credentials.values[id] == "old")
+    }
+
+    @Test func otherFailureKeepsTab() async throws {
+        let (reconnect, sessions, adapter, credentials) = make()
+        credentials.values[id] = "pw"
+        reconnect.tap(id)
+        try await settle { adapter.continuations.count == 1 }
+        adapter.continuations[0].finish(throwing: UltraViewerRelaySession.Failure.partnerBlocked)
+        try await settle { if case .failed = reconnect.state(for: id) { return true }; return false }
+        #expect(sessions.sessions.count == 1)
+    }
+
+    @Test func openSessionTapSelectsTab() async throws {
+        let (reconnect, sessions, adapter, credentials) = make()
+        credentials.values[id] = "pw"
+        reconnect.tap(id)
+        try await settle { adapter.continuations.count == 1 }
+        adapter.continuations[0].yield(.connected(info()))
+        try await settle { reconnect.state(for: id) == .open }
+        let session = sessions.sessions[0]
+        sessions.select(nil)
+        reconnect.tap(id)
+        #expect(sessions.selected === session)
+        #expect(adapter.connections == 1)
+    }
+
+    @Test func submitConnectsWithTypedPassword() async throws {
+        let (reconnect, sessions, adapter, _) = make()
+        reconnect.tap(id)
+        reconnect.submit(id, password: "typed", remember: true)
+        #expect(sessions.sessions.count == 1)
+        try await settle { adapter.passwords.count == 1 }
+        #expect(adapter.passwords == ["typed"])
+        #expect(reconnect.state(for: id) == .connecting)
+    }
+
+    @Test func tileIDsIncludeOpenSessionsMissingFromRecents() async throws {
+        let (reconnect, sessions, adapter, _) = make(rememberPartners: false)
+        reconnect.submit(id, password: "typed", remember: false)
+        try await settle { adapter.continuations.count == 1 }
+        adapter.continuations[0].yield(.connected(info()))
+        try await settle { reconnect.state(for: id) == .open }
+        #expect(sessions.form.recentPartners.isEmpty)
+        #expect(reconnect.tileIDs == [id])
+    }
+}
+
+@MainActor
+private final class ReconnectTestAdapter: MacViewerSessionAdapter {
+    var availability: SessionAvailability { .available }
+    var connections = 0
+    var passwords: [String] = []
+    var continuations: [AsyncThrowingStream<RemoteSessionEvent, Error>.Continuation] = []
+    func connect(partnerID: String, password: String) async throws -> AsyncThrowingStream<RemoteSessionEvent, Error> {
+        connections += 1
+        passwords.append(password)
+        let pair = AsyncThrowingStream<RemoteSessionEvent, Error>.makeStream()
+        continuations.append(pair.continuation)
+        return pair.stream
+    }
+    func send(_ input: RemoteInput) async throws {}
+    func disconnect() {}
+}
+
+@MainActor
+private final class ReconnectTestCredentials: PartnerCredentialStore {
+    var values: [String: String] = [:]
+    func password(forID identifier: String) throws -> String? { values[identifier] }
+    func store(password: String, forID identifier: String) throws { values[identifier] = password }
+    func remove(forID identifier: String) throws { values.removeValue(forKey: identifier) }
+    func removeAll() throws { values.removeAll() }
+}

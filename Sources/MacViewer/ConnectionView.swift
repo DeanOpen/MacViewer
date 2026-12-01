@@ -36,7 +36,8 @@ struct ConnectionView: View {
                                   showDashboard: { sessions.select(nil) }, close: { sessions.close(session) })
                     .id(ObjectIdentifier(session))
             } else {
-                dashboard
+                // PERSONAL-HOOK: wide Home with one-click reconnect.
+                PersonalHome(sessions: sessions, model: model, reconnect: .shared(sessions), hostingCard: AnyView(hostingCard))
             }
         }
         .edgesIgnoringSafeArea(.top)

@@ -654,3 +654,15 @@
 "Open this computer in a new window" = "Open this computer in a new window";
 "Stop connecting and close this tab" = "Stop connecting and close this tab";
 "Selected" = "Selected";
+
+/* Personal: Home */
+"Connect to Another Computer…" = "Connect to Another Computer…";
+"My computers" = "My computers";
+"Click to connect. Right-click to rename, change the password or remove." = "Click to connect. Right-click to rename, change the password or remove.";
+"Computers you connect to appear here. Next time, one click reconnects." = "Computers you connect to appear here. Next time, one click reconnects.";
+"Connect with a different password…" = "Connect with a different password…";
+"Forget saved password" = "Forget saved password";
+"Open — click to show" = "Open — click to show";
+"Connecting…" = "Connecting…";
+"Password needed" = "Password needed";
+"Remember" = "Remember";

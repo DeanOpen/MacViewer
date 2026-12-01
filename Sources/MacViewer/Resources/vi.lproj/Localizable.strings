@@ -654,3 +654,15 @@
 "Open this computer in a new window" = "Mở máy này trong cửa sổ mới";
 "Stop connecting and close this tab" = "Dừng kết nối và đóng tab này";
 "Selected" = "Đã chọn";
+
+/* Personal: Home */
+"Connect to Another Computer…" = "Kết nối máy khác…";
+"My computers" = "Máy tính của tôi";
+"Click to connect. Right-click to rename, change the password or remove." = "Bấm để kết nối. Nhấp phải để đổi tên, đổi mật khẩu hoặc xóa.";
+"Computers you connect to appear here. Next time, one click reconnects." = "Các máy bạn đã kết nối sẽ hiện ở đây. Lần sau chỉ cần bấm một lần.";
+"Connect with a different password…" = "Kết nối bằng mật khẩu khác…";
+"Forget saved password" = "Quên mật khẩu đã lưu";
+"Open — click to show" = "Đang mở — bấm để xem";
+"Connecting…" = "Đang kết nối…";
+"Password needed" = "Cần mật khẩu";
+"Remember" = "Ghi nhớ";

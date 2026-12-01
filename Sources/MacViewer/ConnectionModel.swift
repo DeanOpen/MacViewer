@@ -88,6 +88,8 @@ final class ConnectionModel: ObservableObject {
     let screenFeed = RemoteScreenFeed()
     // PERSONAL-HOOK: presentation only; no extra relay or decoder.
     lazy var monitorWindows = PersonalMonitorWindows(model: self)
+    // PERSONAL-HOOK: typed wrong-password signal for one-click reconnect.
+    @Published private(set) var lastFailureIsWrongPassword = false
     @Published private(set) var selectedMonitor = 0
     /// Explains a selected monitor that cannot be cropped from the received
     /// desktop image. The whole desktop is shown (and input is not offset), so
@@ -174,6 +176,9 @@ final class ConnectionModel: ObservableObject {
         if enabled, !isSessionActive, password.isEmpty { fillSavedPassword() }
     }
 
+    // PERSONAL-HOOK: forget one computer's saved password from a Home tile.
+    func forgetSavedPassword(forID identifier: String) { try? credentials.remove(forID: Self.normalizeID(identifier)) }
+
     func forgetSavedPasswords() {
         pendingCredential = nil
         do {
@@ -222,6 +227,7 @@ final class ConnectionModel: ObservableObject {
         restoreControlAfterRefresh = false
         phase = .connecting
         status = "Connecting to \(identifier)…"
+        lastFailureIsWrongPassword = false // PERSONAL-HOOK: typed wrong-password signal.
         let activeGeneration = UUID()
         generation = activeGeneration
         pendingCredential = (identifier, suppliedPassword)
@@ -755,6 +761,8 @@ final class ConnectionModel: ObservableObject {
         phase = .disconnected
         status = hadConnected ? "The remote session ended with an error." : "The connection could not be established."
         errorMessage = connectionErrorText(error)
+        // PERSONAL-HOOK: typed wrong-password signal.
+        if case UltraViewerRelaySession.Failure.wrongPassword = error { lastFailureIsWrongPassword = true }
         frame = nil
         displayedFrame = nil; selectedMonitor = 0
         monitorNotice = nil

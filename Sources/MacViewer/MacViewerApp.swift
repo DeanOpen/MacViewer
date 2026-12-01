@@ -47,6 +47,9 @@ struct MacViewerApp: App {
                 Button(L("Connect")) { sessions.connectFromForm() }
                     .keyboardShortcut("k", modifiers: [.command])
                     .disabled(!model.canConnect)
+                // PERSONAL-HOOK: jump to the ID field from any tab.
+                Button(L("Connect to Another Computer…")) { sessions.select(nil); NotificationCenter.default.post(name: PersonalHome.focusIDNotification, object: nil) }
+                    .keyboardShortcut("l", modifiers: [.command])
                 Button(L("Disconnect")) { if let session = sessions.selected { sessions.close(session) } }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
                     .disabled(sessions.selected?.isSessionActive != true)
