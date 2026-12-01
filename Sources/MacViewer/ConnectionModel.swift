@@ -77,6 +77,8 @@ final class ConnectionModel: ObservableObject {
             let size = displayedFrame.map { CGSize(width: $0.image.width, height: $0.image.height) }
             if displayedSize != size { displayedSize = size }
             screenFeed.show(displayedFrame?.image)
+            // PERSONAL-HOOK: independent monitor windows share this decoded desktop.
+            monitorWindows.refreshFrames()
         }
     }
     /// Pixel size of the whole remote desktop, or nil before the first frame.
@@ -84,6 +86,8 @@ final class ConnectionModel: ObservableObject {
     /// Pixel size of the shown monitor, or nil while no image is shown.
     @Published private(set) var displayedSize: CGSize?
     let screenFeed = RemoteScreenFeed()
+    // PERSONAL-HOOK: presentation only; no extra relay or decoder.
+    lazy var monitorWindows = PersonalMonitorWindows(model: self)
     @Published private(set) var selectedMonitor = 0
     /// Explains a selected monitor that cannot be cropped from the received
     /// desktop image. The whole desktop is shown (and input is not offset), so
@@ -315,7 +319,13 @@ final class ConnectionModel: ObservableObject {
             default: translated = input
             }
         } else { translated = input }
-        enqueueInput(swapCommandControl ? translated.sendingCommandAsControl() : translated)
+        sendCanvasInput(translated)
+    }
+
+    // PERSONAL-HOOK: detached monitors already translate into canvas pixels.
+    func sendCanvasInput(_ input: RemoteInput) {
+        guard phase == .connected, controlEnabled else { return }
+        enqueueInput(swapCommandControl ? input.sendingCommandAsControl() : input)
     }
 
     func setSwapCommandControl(_ enabled: Bool) {
@@ -518,6 +528,8 @@ final class ConnectionModel: ObservableObject {
     }
 
     private func updateRemoteCursor() {
+        // PERSONAL-HOOK: each monitor projects the original cursor independently.
+        monitorWindows.refreshCursor(cursorPresenter.snapshot)
         guard showRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
             remoteCursor = nil
             return

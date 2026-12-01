@@ -36,10 +36,14 @@ struct ConnectionView: View {
                                   showDashboard: { sessions.select(nil) }, close: { sessions.close(session) })
                     .id(ObjectIdentifier(session))
             } else {
+                // PERSONAL-HOOK: show the available remote tools before connecting.
+                PersonalToolsPreview(model: model)
                 dashboard
             }
         }
         .edgesIgnoringSafeArea(.top)
+        // PERSONAL-HOOK: double-click the custom title bar to fill this display.
+        .background(PersonalWindowFitBridge(titlebarHeight: 40))
         .background(Palette.page.edgesIgnoringSafeArea(.top))
         .sheet(isPresented: Binding(get: { hosting.pendingRequest != nil && !hosting.isAutoApproving },
                                      set: { if !$0 { hosting.decline() } })) {

@@ -52,6 +52,9 @@ struct RemoteSessionToolbarCallbacks {
     var switchSides: (() -> Void)? = nil
     var swapCommandControl = true
     var setSwapCommandControl: ((Bool) -> Void)? = nil
+    // PERSONAL-HOOK: local windows for the current session's monitors.
+    var openMonitorWindows: (() -> Void)? = nil
+    var openMonitorWindow: ((Int) -> Void)? = nil // PERSONAL-HOOK: open one monitor explicitly.
 }
 
 @MainActor
@@ -81,6 +84,13 @@ struct RemoteSessionToolbar: View {
             group {
                 actionsMenu
                 monitorMenu
+                // PERSONAL-HOOK: keep the multi-display action visible.
+                if callbacks.monitors.count > 1, let open = callbacks.openMonitorWindows {
+                    Button(action: open) { Image(systemName: "rectangle.on.rectangle").toolbarIcon() }
+                        .help("Open monitors in separate windows")
+                        .accessibilityLabel("Open monitors in separate windows")
+                        .disabled(!isConnected)
+                }
             }
             group {
                 fitToggle

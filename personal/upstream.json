@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/DeanOpen/MacViewer",
+  "remote": "origin",
+  "commit": "44e59119e0bf7233b71ee50c960170c77c34d024",
+  "tag": "v0.3.31",
+  "protected_paths": [
+    "Sources/UltraViewerProtocol",
+    "ThirdParty",
+    "Package.swift"
+  ],
+  "hook_files": [
+    "Sources/MacViewer/ConnectionModel.swift",
+    "Sources/MacViewer/RemoteSessionToolbar.swift",
+    "Sources/MacViewer/RemoteSessionView.swift",
+    "Sources/MacViewer/UpdateChecker.swift",
+    "Sources/MacViewer/Resources/en.lproj/Localizable.strings",
+    "Sources/MacViewer/Resources/vi.lproj/Localizable.strings",
+    "Sources/MacViewer/ConnectionView.swift",
+    "Sources/MacViewer/MacViewerApp.swift"
+  ]
+}

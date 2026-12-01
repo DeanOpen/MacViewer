@@ -605,3 +605,27 @@
 "The security check page could not be opened. Check the internet connection and try again." = "The security check page could not be opened. Check the internet connection and try again.";
 "Try again" = "Try again";
 "Reload" = "Reload";
+
+/* PERSONAL-HOOK: independent monitor windows. */
+"Open monitors in separate windows" = "Open monitors in separate windows";
+"Arrange monitor windows" = "Arrange monitor windows";
+"This monitor is unavailable. Waiting for its desktop image." = "This monitor is unavailable. Waiting for its desktop image.";
+"This personal build must be updated from source to preserve your monitor windows." = "This personal build must be updated from source to preserve your monitor windows.";
+
+/* PERSONAL-HOOK: explicit remote controls. */
+"Remote tools" = "Remote tools";
+"Connect to enable remote tools" = "Connect to enable remote tools";
+"Remote monitors" = "Remote monitors";
+"Keyboard & mouse" = "Keyboard & mouse";
+"Sharing & audio" = "Sharing & audio";
+"Capture & recording" = "Capture & recording";
+"Remote actions" = "Remote actions";
+"Send files…" = "Send files…";
+"Custom image quality" = "Custom image quality";
+"Remote tools stay visible. Connect to a computer to use them." = "Remote tools stay visible. Connect to a computer to use them.";
+"The other computer has not allowed keyboard and mouse control." = "The other computer has not allowed keyboard and mouse control.";
+"The remote computer has not provided a monitor list. Separate monitor views require that information." = "The remote computer has not provided a monitor list. Separate monitor views require that information.";
+"Connect to see the remote monitors. Each can open in its own fit window." = "Connect to see the remote monitors. Each can open in its own fit window.";
+"Open monitor %ld in a fit window" = "Open monitor %ld in a fit window";
+"More options" = "More options";
+"After connecting, choose a remote monitor or open each monitor in its own fit window." = "After connecting, choose a remote monitor or open each monitor in its own fit window.";

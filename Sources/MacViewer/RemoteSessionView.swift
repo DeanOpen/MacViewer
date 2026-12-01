@@ -101,8 +101,8 @@ struct RemoteSessionView: View {
 
     private var remoteSession: some View {
         VStack(spacing: 0) {
-            if showSessionToolbar {
-            RemoteSessionToolbar(
+            // PERSONAL-HOOK: essential controls are always visible and named.
+            PersonalSessionToolbar(
                 peerName: model.partnerName(model.partnerID) ?? model.remoteInfo?.displayName ?? model.partnerID,
                 isConnected: model.phase == .connected,
                 allowsControl: model.remoteInfo?.allowsRemoteInput == true,
@@ -131,11 +131,13 @@ struct RemoteSessionView: View {
                                  setComputerAudioEnabled: model.setComputerAudioEnabled,
                                  showRemoteCursor: model.showRemoteCursor,
                                  setShowRemoteCursor: model.setShowRemoteCursor,
+                                 switchSides: { confirmSideSwitch = true },
                                  swapCommandControl: model.swapCommandControl,
-                                 setSwapCommandControl: model.setSwapCommandControl))
-            .equatable()
+                                 setSwapCommandControl: model.setSwapCommandControl,
+                                 // PERSONAL-HOOK: one fit window per remote monitor.
+                                 openMonitorWindows: model.monitorWindows.openAll,
+                                 openMonitorWindow: model.monitorWindows.openMonitor))
             Divider()
-            }
             // Once the session has ended, the card in the middle shows the reason.
             if let error = model.errorMessage, model.isSessionActive { errorLabel(error).padding(16) }
             if let notice = model.monitorNotice { sessionNoticeLabel(notice, symbol: "display").padding(.horizontal, 16).padding(.vertical, 8) }
@@ -154,7 +156,6 @@ struct RemoteSessionView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(Group { if !showSessionToolbar { toolbarEdgeTab } }, alignment: .top)
                 .overlay(Group { if !showChatSidebar { chatEdgeTab } }, alignment: .trailing)
                 if showChatSidebar {
                     Divider()
@@ -169,10 +170,6 @@ struct RemoteSessionView: View {
                 if showChatSidebar || count < readMessages { readMessages = count }
             }
             HStack(spacing: 12) {
-                if !showSessionToolbar {
-                    Button { showSessionToolbar = true } label: { Label("Show toolbar", systemImage: "chevron.down") }
-                        .buttonStyle(.borderless)
-                }
                 Circle().fill(model.phase == .connected ? .green : .orange).frame(width: 7, height: 7)
                 Text(L(model.status)).lineLimit(1)
                 Spacer()

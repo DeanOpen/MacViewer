@@ -605,3 +605,27 @@
 "The security check page could not be opened. Check the internet connection and try again." = "Không mở được trang kiểm tra bảo mật. Kiểm tra kết nối Internet rồi thử lại.";
 "Try again" = "Thử lại";
 "Reload" = "Tải lại";
+
+/* PERSONAL-HOOK: independent monitor windows. */
+"Open monitors in separate windows" = "Mở từng màn hình trong cửa sổ riêng";
+"Arrange monitor windows" = "Sắp xếp cửa sổ màn hình";
+"This monitor is unavailable. Waiting for its desktop image." = "Màn hình này chưa sẵn sàng. Đang chờ ảnh màn hình.";
+"This personal build must be updated from source to preserve your monitor windows." = "Bản cá nhân cần cập nhật từ mã nguồn để giữ tính năng cửa sổ màn hình riêng.";
+
+/* PERSONAL-HOOK: explicit remote controls. */
+"Remote tools" = "Công cụ điều khiển từ xa";
+"Connect to enable remote tools" = "Kết nối để sử dụng công cụ";
+"Remote monitors" = "Màn hình từ xa";
+"Keyboard & mouse" = "Bàn phím và chuột";
+"Sharing & audio" = "Chia sẻ và âm thanh";
+"Capture & recording" = "Chụp và quay";
+"Remote actions" = "Lệnh máy từ xa";
+"Send files…" = "Gửi tệp…";
+"Custom image quality" = "Chất lượng ảnh tùy chỉnh";
+"Remote tools stay visible. Connect to a computer to use them." = "Các công cụ luôn hiển thị. Kết nối đến máy tính để sử dụng.";
+"The other computer has not allowed keyboard and mouse control." = "Máy từ xa chưa cho phép điều khiển bàn phím và chuột.";
+"The remote computer has not provided a monitor list. Separate monitor views require that information." = "Máy từ xa chưa gửi danh sách màn hình. Cần thông tin này để xem riêng từng màn hình.";
+"Connect to see the remote monitors. Each can open in its own fit window." = "Kết nối để xem danh sách màn hình từ xa. Mỗi màn hình có thể mở trong cửa sổ riêng, hiển thị đầy đủ.";
+"Open monitor %ld in a fit window" = "Mở màn hình %ld riêng, vừa cửa sổ";
+"More options" = "Tùy chọn khác";
+"After connecting, choose a remote monitor or open each monitor in its own fit window." = "Sau khi kết nối, chọn màn hình từ xa hoặc mở từng màn hình trong cửa sổ riêng, hiển thị đầy đủ.";
