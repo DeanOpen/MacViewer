@@ -90,6 +90,8 @@ final class ConnectionModel: ObservableObject {
     lazy var monitorWindows = PersonalMonitorWindows(model: self)
     // PERSONAL-HOOK: typed wrong-password signal for one-click reconnect.
     @Published private(set) var lastFailureIsWrongPassword = false
+    // PERSONAL-HOOK: monitors guessed from the desktop size when the host sends none.
+    @Published private(set) var monitorsAreEstimated = false
     @Published private(set) var selectedMonitor = 0
     /// Explains a selected monitor that cannot be cropped from the received
     /// desktop image. The whole desktop is shown (and input is not offset), so
@@ -228,6 +230,7 @@ final class ConnectionModel: ObservableObject {
         phase = .connecting
         status = "Connecting to \(identifier)…"
         lastFailureIsWrongPassword = false // PERSONAL-HOOK: typed wrong-password signal.
+        monitorsAreEstimated = false // PERSONAL-HOOK: estimated monitors.
         let activeGeneration = UUID()
         generation = activeGeneration
         pendingCredential = (identifier, suppliedPassword)
@@ -651,9 +654,17 @@ final class ConnectionModel: ObservableObject {
         case let .frame(newFrame):
             guard phase == .connected else { return }
             frame = newFrame
+            // PERSONAL-HOOK: estimate monitors when the host sends no monitor list.
+            if let info = remoteInfo, let estimate = PersonalEstimatedMonitors.update(
+                info, imageWidth: newFrame.image.width, imageHeight: newFrame.image.height, wasEstimated: monitorsAreEstimated) {
+                remoteInfo = estimate.info
+                monitorsAreEstimated = estimate.isEstimated
+                selectedMonitor = savedMonitorSelection(for: estimate.info)
+            }
             updateDisplayedFrame()
         case let .screenGeometryChanged(info):
             guard phase == .connected else { return }
+            if !info.monitors.isEmpty { monitorsAreEstimated = false } // PERSONAL-HOOK: the host's list wins.
             let previous = remoteInfo
             var merged = info
             // A re-init that omits part 8 (monitor metadata) is not evidence that

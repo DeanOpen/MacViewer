@@ -8,6 +8,10 @@ enum PersonalToolbarLayout {
         monitors.count < 2 ? [] : [0] + monitors.map(\.index)
     }
 
+    static func monitorsTitle(estimated: Bool) -> String {
+        L(estimated ? "Monitors (estimated)" : "Monitors")
+    }
+
     static func chatTitle(unread: Int) -> String {
         guard unread > 0 else { return L("Chat & Files") }
         return L("Chat & Files") + " (\(unread > 99 ? "99+" : String(unread)))"
@@ -91,7 +95,10 @@ struct PersonalSessionToolbar: View {
         let segments = PersonalToolbarLayout.monitorSegments(callbacks.monitors)
         if !segments.isEmpty {
             HStack(spacing: metrics.size(4)) {
-                Label("Monitors", systemImage: "display.2").labelStyle(.titleAndIcon).foregroundColor(.secondary)
+                Label(PersonalToolbarLayout.monitorsTitle(estimated: callbacks.monitorsEstimated), systemImage: "display.2")
+                    .labelStyle(.titleAndIcon).foregroundColor(.secondary)
+                    .help(callbacks.monitorsEstimated
+                          ? L("This computer did not report its monitors. MacViewer splits the desktop into equal parts.") : "")
                 HStack(spacing: 1) {
                     ForEach(segments, id: \.self) { index in segment(index) }
                 }
@@ -291,6 +298,7 @@ extension PersonalSessionToolbar: @preconcurrency Equatable {
             && lhs.callbacks.showRemoteCursor == rhs.callbacks.showRemoteCursor
             && lhs.callbacks.swapCommandControl == rhs.callbacks.swapCommandControl
             && lhs.callbacks.unreadChat == rhs.callbacks.unreadChat
+            && lhs.callbacks.monitorsEstimated == rhs.callbacks.monitorsEstimated
             && (lhs.callbacks.openInNewWindow == nil) == (rhs.callbacks.openInNewWindow == nil)
     }
 }

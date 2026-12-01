@@ -678,3 +678,7 @@
 "Open in New Window" = "Open in New Window";
 "Bring Back to Main Window" = "Bring Back to Main Window";
 "Open in its own window. Click to bring that window forward." = "Open in its own window. Click to bring that window forward.";
+
+/* Personal: estimated monitors */
+"Monitors (estimated)" = "Monitors (estimated)";
+"This computer did not report its monitors. MacViewer splits the desktop into equal parts." = "This computer did not report its monitors. MacViewer splits the desktop into equal parts.";

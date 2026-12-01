@@ -64,6 +64,11 @@ struct PersonalToolbarTests {
         #expect(segments == (count < 2 ? [] : [0] + Array(1...count)))
     }
 
+    @Test func estimatedMonitorsAreLabeled() {
+        #expect(PersonalToolbarLayout.monitorsTitle(estimated: false) == L("Monitors"))
+        #expect(PersonalToolbarLayout.monitorsTitle(estimated: true) == L("Monitors (estimated)"))
+    }
+
     @Test func chatTitleShowsUnread() {
         #expect(PersonalToolbarLayout.chatTitle(unread: 0) == L("Chat & Files"))
         #expect(PersonalToolbarLayout.chatTitle(unread: 3) == L("Chat & Files") + " (3)")
@@ -380,5 +385,41 @@ struct PersonalRevealTests {
         #expect(!window.isVisible)
         requests.send(true)
         #expect(window.isVisible)
+    }
+}
+
+@MainActor
+struct PersonalEstimatedMonitorsTests {
+    @Test func sideBySideDesktopsSplitIntoEqualColumns() {
+        #expect(PersonalEstimatedMonitors.estimate(width: 3840, height: 1203).map(\.width) == [1920, 1920])
+        #expect(PersonalEstimatedMonitors.estimate(width: 3840, height: 1080).map(\.left) == [0, 1920])
+        #expect(PersonalEstimatedMonitors.estimate(width: 5760, height: 1080).count == 3)
+        #expect(PersonalEstimatedMonitors.estimate(width: 2560, height: 1440).isEmpty)
+        #expect(PersonalEstimatedMonitors.estimate(width: 1920, height: 1080).isEmpty)
+        #expect(PersonalEstimatedMonitors.estimate(width: 3841, height: 1080).map(\.width) == [1920, 1921])
+        #expect(PersonalEstimatedMonitors.estimate(width: 0, height: 0).isEmpty)
+    }
+
+    @Test func hostWithoutMonitorListGetsEstimatedMonitorsFromTheFirstFrame() async throws {
+        _ = NSApplication.shared
+        let defaults = freshDefaults()
+        let adapter = ReconnectTestAdapter()
+        let model = ConnectionModel(adapter: adapter, defaults: defaults, credentials: ReconnectTestCredentials())
+        defer { model.disconnect() }
+        model.partnerID = "137792172"
+        model.password = "pw"
+        model.connect()
+        for _ in 0..<200 where adapter.continuations.isEmpty { await Task.yield() }
+        adapter.continuations[0].yield(.connected(RemoteSessionInfo(partnerID: "137792172", allowsRemoteInput: true)))
+        let context = try #require(CGContext(data: nil, width: 3840, height: 1203, bitsPerComponent: 8, bytesPerRow: 3840 * 4,
+                                             space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        adapter.continuations[0].yield(.frame(RemoteScreenFrame(image: try #require(context.makeImage()))))
+        for _ in 0..<200 where model.frame == nil { await Task.yield() }
+        #expect(model.remoteInfo?.monitors.count == 2)
+        #expect(model.monitorsAreEstimated)
+        model.selectMonitor(2)
+        #expect(model.displayedSize == CGSize(width: 1920, height: 1203))
+        #expect(model.monitorNotice == nil)
     }
 }

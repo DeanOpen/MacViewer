@@ -678,3 +678,7 @@
 "Open in New Window" = "Mở trong cửa sổ mới";
 "Bring Back to Main Window" = "Đưa về cửa sổ chính";
 "Open in its own window. Click to bring that window forward." = "Đang mở trong cửa sổ riêng. Bấm để đưa cửa sổ đó lên trước.";
+
+/* Personal: estimated monitors */
+"Monitors (estimated)" = "Màn hình (ước tính)";
+"This computer did not report its monitors. MacViewer splits the desktop into equal parts." = "Máy này không gửi danh sách màn hình. MacViewer chia màn hình desktop thành các phần bằng nhau.";
