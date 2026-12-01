@@ -41,6 +41,8 @@ final class PersonalReconnect: ObservableObject {
 
     func tap(_ id: String) {
         if let session = sessions.activeSession(for: id) { sessions.select(session); return }
+        // The saved password was just rejected: only a newly typed one may be tried.
+        if case .needsPassword = prompts[Self.key(id)] { return }
         start(id, password: "")
     }
 

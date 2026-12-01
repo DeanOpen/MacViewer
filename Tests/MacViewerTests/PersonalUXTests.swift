@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import SwiftUI
 import Testing
@@ -122,6 +123,22 @@ struct PersonalReconnectTests {
         #expect(error != nil)
         #expect(adapter.connections == 1)
         #expect(credentials.values[id] == "old")
+    }
+
+    @Test func tapAfterRejectedPasswordDoesNotRetryTheSavedOne() async throws {
+        let (reconnect, sessions, adapter, credentials) = make()
+        credentials.values[id] = "old"
+        reconnect.tap(id)
+        try await settle { adapter.continuations.count == 1 }
+        adapter.continuations[0].finish(throwing: UltraViewerRelaySession.Failure.wrongPassword)
+        try await settle { sessions.sessions.isEmpty }
+        reconnect.tap(id)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(adapter.connections == 1)
+        #expect(sessions.sessions.isEmpty)
+        guard case .needsPassword = reconnect.state(for: id) else {
+            Issue.record("expected password prompt, got \(reconnect.state(for: id))"); return
+        }
     }
 
     @Test func otherFailureKeepsTab() async throws {
@@ -344,5 +361,24 @@ struct PersonalTabBarDoubleClickTests {
         let before = window.frame
         #expect(observer.handle(doubleClick(in: window, y: 10), defaults: freshDefaults()) != nil)
         #expect(window.frame == before)
+    }
+}
+
+@MainActor
+struct PersonalRevealTests {
+    @Test func incomingRequestBringsBackAHiddenMainWindow() {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        PersonalMainWindow.bind(window, defaults: freshDefaults())
+        let requests = PassthroughSubject<Bool, Never>()
+        let watcher = PersonalMainWindow.reveal(when: requests)
+        defer { watcher.cancel(); window.orderOut(nil) }
+        #expect(!window.isVisible)
+        requests.send(false)
+        #expect(!window.isVisible)
+        requests.send(true)
+        #expect(window.isVisible)
     }
 }

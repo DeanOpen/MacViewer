@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ObjectiveC
 import SwiftUI
 
@@ -32,6 +33,14 @@ enum PersonalMainWindow {
         let proxy = DelegateProxy(original: window.delegate, defaults: defaults)
         objc_setAssociatedObject(window, &proxyKey, proxy, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         window.delegate = proxy
+    }
+
+    /// Requests that need an answer (incoming sharing, a control switch) appear
+    /// as sheets on the main window, so a hidden window must come back for them.
+    static func reveal<P: Publisher>(when needsAttention: P) -> AnyCancellable where P.Output == Bool, P.Failure == Never {
+        needsAttention.removeDuplicates().filter { $0 }.sink { _ in
+            MainActor.assumeIsolated { show() }
+        }
     }
 
     static func show() {
@@ -93,9 +102,13 @@ final class PersonalStatusItem: NSObject, NSMenuDelegate {
     private var item: NSStatusItem?
     private weak var sessions: SessionsModel?
     private var defaultsObserver: NSObjectProtocol?
+    private var attention: AnyCancellable?
 
-    func install(sessions: SessionsModel) {
+    func install(sessions: SessionsModel, hosting: MacHostingModel) {
         self.sessions = sessions
+        attention = PersonalMainWindow.reveal(when: Publishers.Merge(
+            hosting.$pendingRequest.map { $0 != nil },
+            hosting.$pendingSideSwitch.map { $0 != nil }).receive(on: RunLoop.main))
         refresh()
         guard defaultsObserver == nil else { return }
         defaultsObserver = NotificationCenter.default.addObserver(

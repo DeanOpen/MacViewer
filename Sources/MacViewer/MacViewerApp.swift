@@ -30,7 +30,7 @@ struct MacViewerApp: App {
                     applicationDelegate.agents = agents
                     updater.startAutomaticChecks()
                     agents.start()
-                    PersonalStatusItem.shared.install(sessions: sessions) // PERSONAL-HOOK: menu bar icon.
+                    PersonalStatusItem.shared.install(sessions: sessions, hosting: hosting) // PERSONAL-HOOK: menu bar icon.
                 }
                 .appLanguage()
                 .personalMetrics() // PERSONAL-HOOK: Interface size.
