@@ -2,7 +2,19 @@ import AppKit
 import SwiftUI
 import UltraViewerProtocol
 
-/// Frequent controls stay named and visible; infrequent settings are explicitly expandable.
+enum PersonalToolbarLayout {
+    /// "All" (0) then each monitor, only when there is a choice to make.
+    static func monitorSegments(_ monitors: [RemoteMonitor]) -> [Int] {
+        monitors.count < 2 ? [] : [0] + monitors.map(\.index)
+    }
+
+    static func chatTitle(unread: Int) -> String {
+        guard unread > 0 else { return L("Chat & Files") }
+        return L("Chat & Files") + " (\(unread > 99 ? "99+" : String(unread)))"
+    }
+}
+
+/// One row, TeamViewer style: monitors, then named menus, then control and Disconnect.
 struct PersonalSessionToolbar: View {
     let peerName: String
     let isConnected: Bool
@@ -17,221 +29,235 @@ struct PersonalSessionToolbar: View {
     let hasImage: Bool
     let currentImage: () -> CGImage?
     let callbacks: RemoteSessionToolbarCallbacks
-    @State private var showMoreOptions = false
-    @State private var confirmRestart = false
-    @State private var customQuality = 45.0
+    @Environment(\.personalMetrics) private var metrics
+    @AppStorage(PersonalDisplayScale.pointSizedKey) private var pointSized = true
     @AppStorage(RemoteAudioPlayer.volumeKey) private var audioVolume = 1.0
+    @State private var confirmRestart = false
+    @State private var showCustomQuality = false
+    @State private var customQuality = 45.0
 
     private var canControl: Bool { isConnected && allowsControl && controlEnabled }
     private var canCapture: Bool { isConnected && hasImage && !capture.isSaving }
+    private var viewMode: PersonalViewMode { .current(scale: displayScale, pointSized: pointSized) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            monitorControls
-            row("Remote tools") {
-                choice("Fit to window", selected: displayScale == .fit, enabled: isConnected) {
-                    callbacks.releaseInput(); displayScale = .fit
-                }
-                action("Toggle Full Screen", enabled: isConnected) {
-                    callbacks.releaseInput(); NSApp.keyWindow?.toggleFullScreen(nil)
-                }
-                Toggle("Control Remote Computer", isOn: $controlEnabled)
-                    .disabled(!isConnected || !allowsControl)
-                SessionToolsButton(tools: tools, peerName: peerName, onOpen: callbacks.releaseInput,
-                                   toggleSidebar: callbacks.toggleChat)
-                action("Send files…", enabled: tools.canTransferFiles, chooseFiles)
-                Toggle("Share clipboard", isOn: Binding(
-                    get: { tools.clipboardEnabled }, set: { tools.setClipboardEnabled($0) }))
-                    .disabled(!tools.isActive || tools.isUpdatingClipboard)
-                Button("Disconnect", action: callbacks.disconnect).foregroundColor(.red).disabled(!isConnected)
-            }
-            DisclosureGroup("More options", isExpanded: $showMoreOptions) {
-                expandedTools.padding(.top, 6)
-            }
-            .onChange(of: showMoreOptions) { _ in callbacks.releaseInput() }
+        HStack(spacing: metrics.size(10)) {
+            if isConnected { connectedItems } else { connectingItems }
         }
-        .font(.system(size: 11)).buttonStyle(.bordered).controlSize(.small)
-        .toggleStyle(.checkbox).padding(.horizontal, 12).padding(.vertical, 8)
+        .font(metrics.font(12)).buttonStyle(.borderless)
+        .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(36))
         .frame(maxWidth: .infinity, alignment: .leading).barBackground()
-    }
-
-    private var expandedTools: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            row("Display") {
-                choice("Actual size (100%)", selected: displayScale == .actualSize, enabled: isConnected) {
-                    callbacks.releaseInput(); displayScale = .actualSize
-                }
-                Toggle("Smooth scaling", isOn: $smoothScaling)
-                    .disabled(!isConnected)
-                Toggle("Show remote cursor", isOn: Binding(
-                    get: { callbacks.showRemoteCursor }, set: { callbacks.setShowRemoteCursor?($0) }))
-                    .disabled(!isConnected || callbacks.setShowRemoteCursor == nil)
-                Toggle("Show remote wallpaper", isOn: Binding(
-                    get: { callbacks.wallpaperVisible }, set: { callbacks.setWallpaper?($0) }))
-                    .disabled(!canControl || callbacks.setWallpaper == nil)
-            }
-            row("Keyboard & mouse") {
-                Toggle("Send ⌘ shortcuts to the other computer", isOn: $forwardShortcuts)
-                    .disabled(!isConnected)
-                Toggle("Use ⌘ as Ctrl (Windows)", isOn: Binding(
-                    get: { callbacks.swapCommandControl }, set: { callbacks.setSwapCommandControl?($0) }))
-                    .disabled(!isConnected || callbacks.setSwapCommandControl == nil)
-                action("Release pressed keys and buttons", enabled: canControl, callbacks.releaseInput)
-            }
-            row("Sharing & audio") {
-                SessionClipboardButton(tools: tools)
-                Toggle("Computer audio", isOn: Binding(
-                    get: { callbacks.computerAudioEnabled }, set: { callbacks.setComputerAudioEnabled?($0) }))
-                    .disabled(!isConnected || callbacks.isChangingAudio || callbacks.setComputerAudioEnabled == nil)
-                HStack(spacing: 4) {
-                    Text("Audio volume")
-                    Slider(value: $audioVolume, in: 0...1, step: 0.05)
-                        .accessibilityLabel("Audio volume")
-                    Text("\(Int(audioVolume * 100))%").digitsMonospaced()
-                }.disabled(!isConnected || !callbacks.computerAudioEnabled)
-            }
-            HStack(spacing: 10) {
-                heading("Image quality")
-                Picker("Image quality", selection: $imageQuality) {
-                    ForEach(RemoteImageQuality.allCases) { Text(LocalizedStringKey($0.title)).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 430)
-                .disabled(!isConnected || callbacks.setImageQuality == nil)
-                .onChange(of: imageQuality) { quality in
-                    callbacks.releaseInput()
-                    if quality != .custom { callbacks.setImageQuality?(quality) }
-                }
-                Text("Quality: \(Int(customQuality))").digitsMonospaced()
-                Slider(value: $customQuality, in: 1...100, step: 1)
-                    .frame(minWidth: 70).accessibilityLabel("Custom image quality")
-                    .disabled(!isConnected || callbacks.setCustomImageQuality == nil)
-                action("Apply", enabled: isConnected && callbacks.setCustomImageQuality != nil) {
-                    callbacks.releaseInput(); imageQuality = .custom
-                    callbacks.setCustomImageQuality?(Int(customQuality))
-                }
-            }
-            row("Capture & recording") {
-                action("Capture and annotate…", enabled: canCapture) {
-                    withImage { capture.annotateScreenshot($0, peerName: peerName) }
-                }
-                action("Capture a region…", enabled: canCapture) {
-                    withImage { capture.saveRegion($0, peerName: peerName) }
-                }
-                action("Save full screen as PNG…", enabled: canCapture) {
-                    withImage { capture.saveScreenshot($0, peerName: peerName) }
-                }
-                action(capture.isRecording
-                       ? LF("Stop recording (%@)", "\(capture.recordingSeconds / 60):\(String(format: "%02d", capture.recordingSeconds % 60))")
-                       : "Record remote screen…",
-                       enabled: capture.isRecording || (canCapture && !capture.isPreparingRecording && !capture.isFinishingRecording)) {
-                    callbacks.releaseInput()
-                    if capture.isRecording { Task { await capture.stopRecording() } }
-                    else { withImage { capture.startRecording($0, peerName: peerName) } }
-                }
-                .foregroundColor(capture.isRecording ? .red : .primary)
-                action("Open capture folder", enabled: true, capture.openCaptureFolder)
-            }
-            row("Remote actions") {
-                action("Send Ctrl-Alt-Delete", enabled: canControl && callbacks.secureAttention != nil) {
-                    callbacks.releaseInput(); callbacks.secureAttention?()
-                }
-                action("Lock remote screen", enabled: canControl && callbacks.lockScreen != nil) {
-                    callbacks.releaseInput(); callbacks.lockScreen?()
-                }
-                action("Restart remote computer…", enabled: canControl && callbacks.restart != nil) {
-                    callbacks.releaseInput(); confirmRestart = true
-                }
-                action("Switch control sides…", enabled: isConnected && callbacks.switchSides != nil) {
-                    callbacks.releaseInput(); callbacks.switchSides?()
-                }
-            }
-            if !isConnected {
-                Text("Remote tools stay visible. Connect to a computer to use them.")
-                    .foregroundColor(.secondary)
-            } else if !allowsControl {
-                Text("The other computer has not allowed keyboard and mouse control.")
-                    .foregroundColor(.secondary)
-            }
-        }
-        .font(.system(size: 11)).buttonStyle(.bordered).controlSize(.small)
-        .toggleStyle(.checkbox).padding(.horizontal, 12).padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading).barBackground()
+        .sheet(isPresented: $showCustomQuality) { customQualitySheet }
         .appDialog(LF("Restart %@?", peerName), isPresented: $confirmRestart, confirmation: true,
                    message: L("The remote session will disconnect. Unsaved work on that computer may be lost."),
-                   buttons: [DialogButton(title: L("Restart remote computer"), role: .destructive) {
-                       callbacks.restart?()
-                   }, .cancel()])
+                   buttons: [DialogButton(title: L("Restart remote computer"), role: .destructive) { callbacks.restart?() },
+                             .cancel()])
         .appDialog(L("Capture failed"), isPresented: Binding(
             get: { capture.errorMessage != nil }, set: { if !$0 { capture.clearError() } }),
                    message: capture.errorMessage, buttons: [.cancel(L("OK"), action: capture.clearError)])
     }
 
-    private var monitorControls: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            row("Remote monitors") {
-                choice("All monitors", selected: callbacks.selectedMonitor == 0, enabled: isConnected) {
-                    callbacks.selectMonitor?(0)
+    @ViewBuilder
+    private var connectingItems: some View {
+        Image(systemName: "pc").foregroundColor(.secondary)
+        Text(peerName).fontWeight(.semibold).lineLimit(1)
+        Spacer(minLength: 8)
+        Button(action: callbacks.disconnect) { Label("Cancel", systemImage: "xmark") }
+            .buttonStyle(.bordered).help("Stop connecting and close this tab")
+    }
+
+    @ViewBuilder
+    private var connectedItems: some View {
+        monitorSegment
+        menu("View", symbol: "eye", build: buildViewMenu)
+        menu("Actions", symbol: "bolt", build: buildActionsMenu)
+        menu(PersonalToolbarLayout.chatTitle(unread: callbacks.unreadChat), symbol: "bubble.left.and.bubble.right",
+             build: buildChatMenu)
+        SessionClipboardButton(tools: tools)
+        Spacer(minLength: 8)
+        controlSwitch
+        Button(action: callbacks.disconnect) {
+            Label("Disconnect", systemImage: "power").foregroundColor(.red)
+                .padding(.horizontal, metrics.size(9)).frame(height: metrics.size(24))
+                .shapeBackground(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+        }
+        .help("End the connection to this computer")
+    }
+
+    // MARK: Monitors
+
+    @ViewBuilder
+    private var monitorSegment: some View {
+        let segments = PersonalToolbarLayout.monitorSegments(callbacks.monitors)
+        if !segments.isEmpty {
+            HStack(spacing: metrics.size(4)) {
+                Label("Monitors", systemImage: "display.2").labelStyle(.titleAndIcon).foregroundColor(.secondary)
+                HStack(spacing: 1) {
+                    ForEach(segments, id: \.self) { index in segment(index) }
                 }
-                ForEach(callbacks.monitors) { monitor in
-                    VStack(alignment: .leading, spacing: 4) {
-                        choice(LF("Monitor %ld · %ld × %ld", monitor.index, monitor.width, monitor.height),
-                           selected: callbacks.selectedMonitor == monitor.index, enabled: isConnected) {
-                            callbacks.selectMonitor?(monitor.index)
-                        }
-                        action(LF("Open monitor %ld in a fit window", monitor.index),
-                               enabled: isConnected && callbacks.openMonitorWindow != nil) {
-                            callbacks.openMonitorWindow?(monitor.index)
-                        }
+                .padding(2).shapeBackground(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                if let open = callbacks.openMonitorWindows {
+                    Button { callbacks.releaseInput(); open() } label: {
+                        Label("Split", systemImage: "rectangle.split.2x1")
                     }
+                    .help("Open every remote monitor in its own window, fitted")
                 }
-                action("Open monitors in separate windows",
-                       enabled: isConnected && !callbacks.monitors.isEmpty && callbacks.openMonitorWindows != nil) {
-                    callbacks.releaseInput(); callbacks.openMonitorWindows?()
-                }
-            }
-            if callbacks.monitors.isEmpty {
-                Text(isConnected
-                     ? "The remote computer has not provided a monitor list. Separate monitor views require that information."
-                     : "Connect to see the remote monitors. Each can open in its own fit window.")
-                    .foregroundColor(.secondary).padding(.leading, 105)
             }
         }
     }
 
-    private func heading(_ title: String) -> some View {
-        Text(LocalizedStringKey(title)).fontWeight(.semibold)
-            .frame(width: 95, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func row<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            heading(title).padding(.top, 5)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 155), spacing: 8, alignment: .leading)],
-                      alignment: .leading, spacing: 5, content: content)
+    private func segment(_ index: Int) -> some View {
+        let selected = callbacks.selectedMonitor == index
+        return Button { callbacks.selectMonitor?(index) } label: {
+            Text(index == 0 ? L("All") : String(index))
+                .fontWeight(selected ? .semibold : .regular)
+                .foregroundColor(selected ? .white : .primary)
+                .padding(.horizontal, metrics.size(9)).frame(minWidth: metrics.size(26), minHeight: metrics.size(22))
+                .shapeBackground(selected ? Color.accentColor : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
         }
-    }
-
-    private func action(_ title: String, enabled: Bool, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            Text(L(title)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 7).padding(.vertical, 4)
-                .shapeBackground(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 5))
-        }.buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.45)
-    }
-
-    private func choice(_ title: String, selected: Bool, enabled: Bool, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            HStack(spacing: 4) {
-                if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                Text(L(title)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-            }.foregroundColor(selected ? .accentColor : .primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 7).padding(.vertical, 4)
-                .shapeBackground(selected ? Color.accentColor.opacity(0.1) : Color.primary.opacity(0.05),
-                                 in: RoundedRectangle(cornerRadius: 5))
-        }.buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.55)
+        .help(index == 0 ? L("All monitors") : LF("Monitor %ld", index))
         .accessibilityValue(selected ? L("Selected") : "")
+        .contextMenu {
+            if index > 0, let open = callbacks.openMonitorWindow {
+                Button(LF("Open monitor %ld in its own window", index)) { open(index) }
+            }
+        }
+    }
+
+    // MARK: Menus
+
+    private func menu(_ title: String, symbol: String, build: @escaping (AppKitMenuBuilder) -> Void) -> some View {
+        AppKitMenuButton(makeMenu: build) {
+            Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
+        }
+        .fixedSize()
+    }
+
+    private func buildViewMenu(_ menu: AppKitMenuBuilder) {
+        menu.picker("Display size", options: PersonalViewMode.allCases.map { (L($0.title), $0) }, selection: viewMode) { mode in
+            callbacks.releaseInput()
+            if mode != .fit { pointSized = mode == .actualSize }
+            displayScale = mode == .fit ? .fit : .actualSize
+        }
+        menu.toggle("Smooth scaling", isOn: smoothScaling) { smoothScaling = $0 }
+        if let set = callbacks.setShowRemoteCursor {
+            menu.toggle("Show remote cursor", isOn: callbacks.showRemoteCursor, action: set)
+        }
+        if let set = callbacks.setWallpaper {
+            menu.toggle("Show remote wallpaper", isOn: callbacks.wallpaperVisible, enabled: canControl, action: set)
+        }
+        if let open = callbacks.openMonitorWindow, callbacks.monitors.count > 1 {
+            menu.separator()
+            for monitor in callbacks.monitors {
+                menu.button(LF("Open monitor %ld in its own window", monitor.index)) { open(monitor.index) }
+            }
+            if let arrange = callbacks.arrangeMonitorWindows {
+                menu.button("Arrange monitor windows", action: arrange)
+            }
+        }
+        menu.separator()
+        menu.button("Toggle Full Screen") { callbacks.releaseInput(); NSApp.keyWindow?.toggleFullScreen(nil) }
+        if let detach = callbacks.openInNewWindow {
+            menu.button("Open this computer in a new window") { callbacks.releaseInput(); detach() }
+        }
+    }
+
+    private func buildActionsMenu(_ menu: AppKitMenuBuilder) {
+        if let action = callbacks.secureAttention {
+            menu.button("Send Ctrl-Alt-Delete", enabled: canControl) { callbacks.releaseInput(); action() }
+        }
+        if let action = callbacks.lockScreen {
+            menu.button("Lock remote screen", enabled: canControl) { callbacks.releaseInput(); action() }
+        }
+        if callbacks.restart != nil {
+            menu.button("Restart remote computer…", enabled: canControl) { callbacks.releaseInput(); confirmRestart = true }
+        }
+        menu.button("Release pressed keys and buttons", enabled: controlEnabled, action: callbacks.releaseInput)
+        menu.separator()
+        menu.toggle("Send ⌘ shortcuts to the other computer", isOn: forwardShortcuts) { forwardShortcuts = $0 }
+        if let set = callbacks.setSwapCommandControl {
+            menu.toggle("Use ⌘ as Ctrl (Windows)", isOn: callbacks.swapCommandControl, action: set)
+        }
+        if let setQuality = callbacks.setImageQuality {
+            menu.separator()
+            menu.picker("Image quality", options: RemoteImageQuality.allCases.map { (L($0.title), $0) },
+                        selection: imageQuality) { quality in
+                imageQuality = quality
+                if quality == .custom { callbacks.releaseInput(); showCustomQuality = true } else { setQuality(quality) }
+            }
+        }
+        if let setAudio = callbacks.setComputerAudioEnabled {
+            menu.separator()
+            menu.toggle("Computer audio", isOn: callbacks.computerAudioEnabled,
+                        enabled: !callbacks.isChangingAudio, action: setAudio)
+            menu.picker("Audio volume", options: RemoteAudioPlayer.volumeLevels.map { ("\(Int($0 * 100))%", $0) },
+                        selection: RemoteAudioPlayer.volumeLevel(audioVolume),
+                        enabled: callbacks.computerAudioEnabled && !callbacks.isChangingAudio) { audioVolume = $0 }
+        }
+        if let switchSides = callbacks.switchSides {
+            menu.separator()
+            menu.button("Switch control sides…") { callbacks.releaseInput(); switchSides() }
+        }
+    }
+
+    private func buildChatMenu(_ menu: AppKitMenuBuilder) {
+        if let toggleChat = callbacks.toggleChat {
+            menu.button("Show chat", enabled: tools.isActive) { callbacks.releaseInput(); toggleChat() }
+        }
+        menu.button("Send files…", enabled: tools.canTransferFiles, action: chooseFiles)
+        menu.separator()
+        menu.button("Capture and annotate…", enabled: canCapture) { withImage { capture.annotateScreenshot($0, peerName: peerName) } }
+        menu.button("Capture a region…", enabled: canCapture) { withImage { capture.saveRegion($0, peerName: peerName) } }
+        menu.button("Save full screen as PNG…", enabled: canCapture) { withImage { capture.saveScreenshot($0, peerName: peerName) } }
+        if capture.isRecording {
+            menu.button(LF("Stop recording (%@)", recordingTime)) { Task { await capture.stopRecording() } }
+        } else if capture.isFinishingRecording {
+            menu.label(L("Finishing recording…"))
+        } else {
+            menu.button("Record remote screen…", enabled: canCapture && !capture.isPreparingRecording) {
+                withImage { capture.startRecording($0, peerName: peerName) }
+            }
+        }
+        menu.button("Open capture folder", action: capture.openCaptureFolder)
+    }
+
+    private var recordingTime: String {
+        "\(capture.recordingSeconds / 60):\(String(format: "%02d", capture.recordingSeconds % 60))"
+    }
+
+    // MARK: Control
+
+    private var controlSwitch: some View {
+        Button { controlEnabled.toggle() } label: {
+            HStack(spacing: 6) {
+                Image(systemName: controlEnabled ? "cursorarrow.motionlines" : "eye")
+                Text(LocalizedStringKey(controlEnabled ? "Controlling" : "View only")).fontWeight(.medium)
+            }
+            .foregroundColor(controlEnabled ? .white : .primary)
+            .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(24))
+            .shapeBackground(controlEnabled ? Color.accentColor : Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+        }
+        .disabled(!allowsControl)
+        .help(LocalizedStringKey(allowsControl
+            ? (controlEnabled ? "Click to stop sending your keyboard and mouse" : "Click to control the other computer with your keyboard and mouse")
+            : "The other computer has not allowed keyboard and mouse control."))
+    }
+
+    private var customQualitySheet: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Image quality").font(.title2.weight(.semibold))
+            Text("Lower quality uses less bandwidth. Higher quality keeps more image detail.").foregroundColor(.secondary)
+            Slider(value: $customQuality, in: 1...100, step: 1)
+            HStack {
+                Text("Quality: \(Int(customQuality))").digitsMonospaced()
+                Spacer()
+                Button("Cancel") { showCustomQuality = false }
+                Button("Apply") { callbacks.setCustomImageQuality?(Int(customQuality)); showCustomQuality = false }
+                    .prominentButton()
+            }
+        }.padding(24).frame(width: 380)
     }
 
     private func withImage(_ perform: (CGImage) -> Void) {
@@ -249,13 +275,22 @@ struct PersonalSessionToolbar: View {
     }
 }
 
-/// Before connection, show a brief guide instead of a panel of disabled tools.
-struct PersonalToolsPreview: View {
-    @ObservedObject var model: ConnectionModel
-    var body: some View {
-        Text("After connecting, choose a remote monitor or open each monitor in its own fit window.")
-            .font(.system(size: 12)).foregroundColor(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 22).padding(.vertical, 10)
+/// Skips re-rendering on every remote frame, which would close open menus.
+extension PersonalSessionToolbar: @preconcurrency Equatable {
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.peerName == rhs.peerName && lhs.isConnected == rhs.isConnected
+            && lhs.allowsControl == rhs.allowsControl && lhs.controlEnabled == rhs.controlEnabled
+            && lhs.displayScale == rhs.displayScale && lhs.smoothScaling == rhs.smoothScaling
+            && lhs.forwardShortcuts == rhs.forwardShortcuts && lhs.imageQuality == rhs.imageQuality
+            && lhs.tools === rhs.tools && lhs.capture === rhs.capture && lhs.hasImage == rhs.hasImage
+            && lhs.callbacks.monitors == rhs.callbacks.monitors
+            && lhs.callbacks.selectedMonitor == rhs.callbacks.selectedMonitor
+            && lhs.callbacks.wallpaperVisible == rhs.callbacks.wallpaperVisible
+            && lhs.callbacks.computerAudioEnabled == rhs.callbacks.computerAudioEnabled
+            && lhs.callbacks.isChangingAudio == rhs.callbacks.isChangingAudio
+            && lhs.callbacks.showRemoteCursor == rhs.callbacks.showRemoteCursor
+            && lhs.callbacks.swapCommandControl == rhs.callbacks.swapCommandControl
+            && lhs.callbacks.unreadChat == rhs.callbacks.unreadChat
+            && (lhs.callbacks.openInNewWindow == nil) == (rhs.callbacks.openInNewWindow == nil)
     }
 }

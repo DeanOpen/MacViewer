@@ -642,3 +642,15 @@
 "Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Kết nối máy gần đây ngay từ thanh menu. Đóng cửa sổ vẫn giữ các phiên đang chạy.";
 "Actual size" = "Kích thước thật";
 "Native pixels" = "Điểm ảnh gốc";
+
+/* Personal: one-row toolbar */
+"Chat & Files" = "Chat & Tệp";
+"View" = "Xem";
+"Monitors" = "Màn hình";
+"Split" = "Tách";
+"Open every remote monitor in its own window, fitted" = "Mở từng màn hình từ xa trong cửa sổ riêng, vừa cửa sổ";
+"All" = "Tất cả";
+"Open monitor %ld in its own window" = "Mở màn hình %ld trong cửa sổ riêng";
+"Open this computer in a new window" = "Mở máy này trong cửa sổ mới";
+"Stop connecting and close this tab" = "Dừng kết nối và đóng tab này";
+"Selected" = "Đã chọn";

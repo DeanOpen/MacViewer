@@ -55,6 +55,9 @@ struct RemoteSessionToolbarCallbacks {
     // PERSONAL-HOOK: local windows for the current session's monitors.
     var openMonitorWindows: (() -> Void)? = nil
     var openMonitorWindow: ((Int) -> Void)? = nil // PERSONAL-HOOK: open one monitor explicitly.
+    var arrangeMonitorWindows: (() -> Void)? = nil // PERSONAL-HOOK: one-row toolbar.
+    var openInNewWindow: (() -> Void)? = nil // PERSONAL-HOOK: detach this tab.
+    var unreadChat = 0 // PERSONAL-HOOK: unread count in the Chat & Files menu title.
 }
 
 @MainActor

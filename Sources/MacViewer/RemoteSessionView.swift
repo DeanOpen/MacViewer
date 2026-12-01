@@ -136,7 +136,10 @@ struct RemoteSessionView: View {
                                  setSwapCommandControl: model.setSwapCommandControl,
                                  // PERSONAL-HOOK: one fit window per remote monitor.
                                  openMonitorWindows: model.monitorWindows.openAll,
-                                 openMonitorWindow: model.monitorWindows.openMonitor))
+                                 openMonitorWindow: model.monitorWindows.openMonitor,
+                                 arrangeMonitorWindows: model.monitorWindows.arrange,
+                                 unreadChat: showChatSidebar ? 0 : unreadMessages))
+            .equatable() // PERSONAL-HOOK: keep open menus while frames arrive.
             Divider()
             // Once the session has ended, the card in the middle shows the reason.
             if let error = model.errorMessage, model.isSessionActive { errorLabel(error).padding(16) }

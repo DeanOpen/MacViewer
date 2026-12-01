@@ -36,8 +36,6 @@ struct ConnectionView: View {
                                   showDashboard: { sessions.select(nil) }, close: { sessions.close(session) })
                     .id(ObjectIdentifier(session))
             } else {
-                // PERSONAL-HOOK: show the available remote tools before connecting.
-                PersonalToolsPreview(model: model)
                 dashboard
             }
         }

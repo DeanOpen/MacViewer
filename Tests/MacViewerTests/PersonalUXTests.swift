@@ -49,3 +49,22 @@ struct PersonalDisplayScaleTests {
         #expect(PersonalViewMode.current(scale: .fit, pointSized: false) == .fit)
     }
 }
+
+struct PersonalToolbarTests {
+    private func monitors(_ count: Int) throws -> [RemoteMonitor] {
+        guard count > 0 else { return [] }
+        let wire = (0..<count).map { "\($0 * 100):0:\(($0 + 1) * 100):100|" }.joined()
+        return try RemoteControlCommands.monitors(from: Data(wire.utf8))
+    }
+
+    @Test(arguments: [0, 1, 2, 3]) func monitorSegments(count: Int) throws {
+        let segments = PersonalToolbarLayout.monitorSegments(try monitors(count))
+        #expect(segments == (count < 2 ? [] : [0] + Array(1...count)))
+    }
+
+    @Test func chatTitleShowsUnread() {
+        #expect(PersonalToolbarLayout.chatTitle(unread: 0) == L("Chat & Files"))
+        #expect(PersonalToolbarLayout.chatTitle(unread: 3) == L("Chat & Files") + " (3)")
+        #expect(PersonalToolbarLayout.chatTitle(unread: 120) == L("Chat & Files") + " (99+)")
+    }
+}

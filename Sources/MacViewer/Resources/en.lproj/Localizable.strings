@@ -642,3 +642,15 @@
 "Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Connect to recent computers from the menu bar. Closing the window keeps sessions running.";
 "Actual size" = "Actual size";
 "Native pixels" = "Native pixels";
+
+/* Personal: one-row toolbar */
+"Chat & Files" = "Chat & Files";
+"View" = "View";
+"Monitors" = "Monitors";
+"Split" = "Split";
+"Open every remote monitor in its own window, fitted" = "Open every remote monitor in its own window, fitted";
+"All" = "All";
+"Open monitor %ld in its own window" = "Open monitor %ld in its own window";
+"Open this computer in a new window" = "Open this computer in a new window";
+"Stop connecting and close this tab" = "Stop connecting and close this tab";
+"Selected" = "Selected";
