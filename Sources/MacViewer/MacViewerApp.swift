@@ -30,6 +30,7 @@ struct MacViewerApp: App {
                     applicationDelegate.agents = agents
                     updater.startAutomaticChecks()
                     agents.start()
+                    PersonalStatusItem.shared.install(sessions: sessions) // PERSONAL-HOOK: menu bar icon.
                 }
                 .appLanguage()
                 .personalMetrics() // PERSONAL-HOOK: Interface size.
@@ -272,10 +273,20 @@ final class MacViewerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // Closing the only window ends MacViewer, and with it every connection.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        !PersonalStatusItem.isEnabled() // PERSONAL-HOOK: keep running in the menu bar.
+    }
+
+    // PERSONAL-HOOK: clicking the Dock icon brings back the hidden main window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { PersonalMainWindow.show() }
+        return true
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard !isFinishing else { return .terminateLater }
+        // PERSONAL-HOOK: ask once before disconnecting open sessions.
+        guard PersonalQuitPolicy.confirm(activeSessions: sessions?.activeSessions.count ?? 0) else { return .terminateCancel }
         isFinishing = true
         Task {
             for capture in sessions?.allCaptures ?? []

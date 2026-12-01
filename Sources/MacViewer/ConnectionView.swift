@@ -43,6 +43,7 @@ struct ConnectionView: View {
         .edgesIgnoringSafeArea(.top)
         // PERSONAL-HOOK: double-click the custom title bar to fill this display.
         .background(PersonalWindowFitBridge(titlebarHeight: 40))
+        .background(PersonalMainWindowBridge()) // PERSONAL-HOOK: closing hides the window while the menu bar icon is on.
         .background(Palette.page.edgesIgnoringSafeArea(.top))
         .sheet(isPresented: Binding(get: { hosting.pendingRequest != nil && !hosting.isAutoApproving },
                                      set: { if !$0 { hosting.decline() } })) {

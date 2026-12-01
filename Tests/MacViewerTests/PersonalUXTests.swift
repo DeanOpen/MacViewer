@@ -193,3 +193,48 @@ private final class ReconnectTestCredentials: PartnerCredentialStore {
     func remove(forID identifier: String) throws { values.removeValue(forKey: identifier) }
     func removeAll() throws { values.removeAll() }
 }
+
+@MainActor
+struct PersonalAppLifetimeTests {
+    @Test func quitConfirmationOnlyWithSessions() {
+        #expect(!PersonalQuitPolicy.needsConfirmation(activeSessions: 0))
+        #expect(PersonalQuitPolicy.needsConfirmation(activeSessions: 2))
+    }
+
+    @Test func menuBarIconDefaultsOn() {
+        let defaults = freshDefaults()
+        #expect(PersonalStatusItem.isEnabled(defaults))
+        defaults.set(false, forKey: PersonalInterfaceSize.menuBarIconKey)
+        #expect(!PersonalStatusItem.isEnabled(defaults))
+    }
+
+    @Test func closingMainWindowHidesItInstead() {
+        _ = NSApplication.shared
+        let defaults = freshDefaults()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let original = ClosingDelegate()
+        window.delegate = original
+        PersonalMainWindow.bind(window, defaults: defaults)
+        window.orderFront(nil)
+        window.performClose(nil)
+        #expect(!window.isVisible)
+        #expect(!original.closed)
+        // Other delegate messages still reach SwiftUI's own delegate.
+        window.delegate?.windowDidResize?(Notification(name: NSWindow.didResizeNotification, object: window))
+        #expect(original.resized)
+
+        defaults.set(false, forKey: PersonalInterfaceSize.menuBarIconKey)
+        window.orderFront(nil)
+        window.performClose(nil)
+        #expect(original.closed)
+    }
+}
+
+private final class ClosingDelegate: NSObject, NSWindowDelegate {
+    var closed = false
+    var resized = false
+    func windowWillClose(_ notification: Notification) { closed = true }
+    func windowDidResize(_ notification: Notification) { resized = true }
+}

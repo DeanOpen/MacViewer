@@ -666,3 +666,10 @@
 "Connecting…" = "Đang kết nối…";
 "Password needed" = "Cần mật khẩu";
 "Remember" = "Ghi nhớ";
+
+/* Personal: menu bar */
+"Quit MacViewer?" = "Thoát MacViewer?";
+"Quitting disconnects %ld open sessions." = "Thoát sẽ ngắt %ld phiên đang mở.";
+"Quit" = "Thoát";
+"Open MacViewer" = "Mở MacViewer";
+"Quit MacViewer" = "Thoát MacViewer";

@@ -666,3 +666,10 @@
 "Connecting…" = "Connecting…";
 "Password needed" = "Password needed";
 "Remember" = "Remember";
+
+/* Personal: menu bar */
+"Quit MacViewer?" = "Quit MacViewer?";
+"Quitting disconnects %ld open sessions." = "Quitting disconnects %ld open sessions.";
+"Quit" = "Quit";
+"Open MacViewer" = "Open MacViewer";
+"Quit MacViewer" = "Quit MacViewer";
