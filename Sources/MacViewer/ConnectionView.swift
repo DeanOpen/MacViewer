@@ -22,7 +22,8 @@ struct ConnectionView: View {
         let _ = appLocale
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                SessionTabBar(sessions: sessions, names: model.partnerNames,
+                // PERSONAL-HOOK: tabs can be dragged out into their own windows.
+                PersonalTabBar(sessions: sessions, names: model.partnerNames,
                               newConnection: { sessions.select(nil); focusRequest = .partner })
                 headerTrailing
             }
@@ -31,7 +32,9 @@ struct ConnectionView: View {
             .frame(height: 40)
             .background(Palette.page)
             Rectangle().fill(Palette.border).frame(height: 1)
-            if let session = sessions.selected, let capture = sessions.capture(for: session) {
+            // PERSONAL-HOOK: a detached session is shown only in its own window.
+            if let session = sessions.selected, !PersonalSessionWindows.shared.isDetached(session),
+               let capture = sessions.capture(for: session) {
                 RemoteSessionView(model: session, hosting: hosting, remoteCapture: capture, agents: agents,
                                   showDashboard: { sessions.select(nil) }, close: { sessions.close(session) })
                     .id(ObjectIdentifier(session))
@@ -51,6 +54,7 @@ struct ConnectionView: View {
         }
         .onAppear {
             focusRequest = .partner
+            PersonalSessionWindows.shared.configure(sessions: sessions, hosting: hosting, agents: agents) // PERSONAL-HOOK
             hosting.onApprovedSideSwitch = { id, password in
                 if let session = sessions.activeSession(for: id) { sessions.close(session) }
                 sessions.connect(partnerID: id, password: password)

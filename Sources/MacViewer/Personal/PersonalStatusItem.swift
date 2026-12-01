@@ -23,7 +23,7 @@ enum PersonalQuitPolicy {
 /// would otherwise tear down the view and disconnect every session.
 @MainActor
 enum PersonalMainWindow {
-    private static weak var window: NSWindow?
+    private(set) static weak var window: NSWindow?
     private static var proxyKey: UInt8 = 0
 
     static func bind(_ window: NSWindow, defaults: UserDefaults = .standard) {
@@ -131,8 +131,12 @@ final class PersonalStatusItem: NSObject, NSMenuDelegate {
             builder.label(L("Open sessions"))
             for session in open {
                 builder.button(name(session.normalizedTarget, sessions: sessions)) {
-                    sessions.select(session)
-                    PersonalMainWindow.show()
+                    if PersonalSessionWindows.shared.isDetached(session) {
+                        PersonalSessionWindows.shared.focus(session)
+                    } else {
+                        sessions.select(session)
+                        PersonalMainWindow.show()
+                    }
                 }
             }
             builder.separator()

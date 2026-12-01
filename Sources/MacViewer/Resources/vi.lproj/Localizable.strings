@@ -673,3 +673,8 @@
 "Quit" = "Thoát";
 "Open MacViewer" = "Mở MacViewer";
 "Quit MacViewer" = "Thoát MacViewer";
+
+/* Personal: detachable tabs */
+"Open in New Window" = "Mở trong cửa sổ mới";
+"Bring Back to Main Window" = "Đưa về cửa sổ chính";
+"Open in its own window. Click to bring that window forward." = "Đang mở trong cửa sổ riêng. Bấm để đưa cửa sổ đó lên trước.";

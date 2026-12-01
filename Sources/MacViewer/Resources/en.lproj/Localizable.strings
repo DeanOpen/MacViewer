@@ -673,3 +673,8 @@
 "Quit" = "Quit";
 "Open MacViewer" = "Open MacViewer";
 "Quit MacViewer" = "Quit MacViewer";
+
+/* Personal: detachable tabs */
+"Open in New Window" = "Open in New Window";
+"Bring Back to Main Window" = "Bring Back to Main Window";
+"Open in its own window. Click to bring that window forward." = "Open in its own window. Click to bring that window forward.";

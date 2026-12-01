@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import UltraViewerProtocol
 @testable import MacViewer
@@ -237,4 +238,62 @@ private final class ClosingDelegate: NSObject, NSWindowDelegate {
     var resized = false
     func windowWillClose(_ notification: Notification) { closed = true }
     func windowDidResize(_ notification: Notification) { resized = true }
+}
+
+@MainActor
+struct PersonalSessionWindowsTests {
+    @Test func dragOutsideWindowDetaches() {
+        let frame = CGRect(x: 100, y: 100, width: 800, height: 600)
+        #expect(!PersonalTabDrag.shouldDetach(drop: CGPoint(x: 120, y: 690), windowFrame: frame))
+        #expect(!PersonalTabDrag.shouldDetach(drop: CGPoint(x: 930, y: 300), windowFrame: frame))
+        #expect(PersonalTabDrag.shouldDetach(drop: CGPoint(x: 950, y: 300), windowFrame: frame))
+        #expect(PersonalTabDrag.shouldDetach(drop: CGPoint(x: 300, y: 30), windowFrame: frame))
+    }
+
+    private func make(_ name: String = #function) -> (PersonalSessionWindows, SessionsModel, ConnectionModel, ConnectionModel) {
+        _ = NSApplication.shared
+        let defaults = freshDefaults(name)
+        let adapter = ReconnectTestAdapter()
+        let credentials = ReconnectTestCredentials()
+        let build = { ConnectionModel(adapter: adapter, defaults: defaults, credentials: credentials) }
+        let sessions = SessionsModel(form: build(), makeModel: build)
+        let windows = PersonalSessionWindows()
+        windows.configure(sessions: sessions) { _ in AnyView(EmptyView()) }
+        let first = sessions.connect(partnerID: "111111111", password: "a")!
+        let second = sessions.connect(partnerID: "222222222", password: "b")!
+        return (windows, sessions, first, second)
+    }
+
+    @Test func detachingSelectedTabLeavesMainOnAnotherTab() {
+        let (windows, sessions, first, second) = make()
+        defer { windows.closeAll() }
+        sessions.select(first)
+        windows.detach(first, at: nil)
+        #expect(windows.isDetached(first))
+        #expect(sessions.selected === second)
+        #expect(windows.window(for: first)?.isVisible == true)
+        windows.detach(second, at: nil)
+        #expect(sessions.selected == nil)
+    }
+
+    @Test func closingDetachedWindowReturnsToTab() {
+        let (windows, sessions, first, _) = make()
+        defer { windows.closeAll() }
+        windows.detach(first, at: nil)
+        windows.window(for: first)?.close()
+        #expect(!windows.isDetached(first))
+        #expect(sessions.sessions.contains { $0 === first })
+        #expect(first.isSessionActive)
+    }
+
+    @Test func disconnectClosesDetachedWindow() async {
+        let (windows, sessions, first, _) = make()
+        defer { windows.closeAll() }
+        windows.detach(first, at: nil)
+        let window = windows.window(for: first)
+        sessions.close(first)
+        for _ in 0..<50 where windows.isDetached(first) { await Task.yield() }
+        #expect(!windows.isDetached(first))
+        #expect(window?.isVisible == false)
+    }
 }

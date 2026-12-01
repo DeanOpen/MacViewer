@@ -399,6 +399,10 @@ struct RemoteSessionCommands: Commands {
             Divider()
             Button(L("Toggle Full Screen")) { model.releaseRemoteInput(); NSApp.keyWindow?.toggleFullScreen(nil) }
                 .keyboardShortcut("f", modifiers: [.control, .command])
+            // PERSONAL-HOOK: detach the shown session into its own window.
+            Button(L("Open in New Window")) { if let session = sessions.selected { PersonalSessionWindows.shared.detach(session, at: nil) } }
+                .keyboardShortcut("n", modifiers: [.control, .option, .command])
+                .disabled(sessions.selected == nil)
             Divider()
         }
     }
