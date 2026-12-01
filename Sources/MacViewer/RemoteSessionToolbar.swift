@@ -407,14 +407,15 @@ struct RemoteScreenViewport: View {
     let onSessionDigit: ((Int) -> Void)?
     let onInput: (RemoteInput) -> Void
     @Environment(\.displayScale) private var backingScale
+    @AppStorage(PersonalDisplayScale.pointSizedKey) private var pointSized = true // PERSONAL-HOOK: true Actual size.
 
     var body: some View {
         GeometryReader { geometry in
             if displayScale == .fit {
                 screen.frame(width: geometry.size.width, height: geometry.size.height)
             } else {
-                let size = CGSize(width: imageSize.width / max(1, backingScale),
-                                  height: imageSize.height / max(1, backingScale))
+                // PERSONAL-HOOK: Actual size vs Native pixels.
+                let size = PersonalDisplayScale.viewportSize(imageSize: imageSize, backingScale: backingScale, pointSized: pointSized)
                 ScrollView([.horizontal, .vertical]) {
                     screen.frame(width: size.width, height: size.height)
                         .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)

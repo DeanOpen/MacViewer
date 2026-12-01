@@ -640,3 +640,5 @@
 "Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Phóng to trang chính, thanh tab và thanh công cụ phiên. Hữu ích trên màn hình lớn hoặc khi ngồi xa.";
 "Show MacViewer in the menu bar" = "Hiện MacViewer trên thanh menu";
 "Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Kết nối máy gần đây ngay từ thanh menu. Đóng cửa sổ vẫn giữ các phiên đang chạy.";
+"Actual size" = "Kích thước thật";
+"Native pixels" = "Điểm ảnh gốc";

@@ -640,3 +640,5 @@
 "Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Scales Home, tabs and the session toolbar. Useful on large or distant screens.";
 "Show MacViewer in the menu bar" = "Show MacViewer in the menu bar";
 "Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Connect to recent computers from the menu bar. Closing the window keeps sessions running.";
+"Actual size" = "Actual size";
+"Native pixels" = "Native pixels";
