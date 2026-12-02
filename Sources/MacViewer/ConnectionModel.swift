@@ -656,7 +656,7 @@ final class ConnectionModel: ObservableObject {
             frame = newFrame
             // PERSONAL-HOOK: estimate monitors when the host sends no monitor list.
             if let info = remoteInfo, let estimate = PersonalEstimatedMonitors.update(
-                info, imageWidth: newFrame.image.width, imageHeight: newFrame.image.height, wasEstimated: monitorsAreEstimated) {
+                info, image: newFrame.image, wasEstimated: monitorsAreEstimated) {
                 remoteInfo = estimate.info
                 monitorsAreEstimated = estimate.isEstimated
                 selectedMonitor = savedMonitorSelection(for: estimate.info)

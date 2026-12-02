@@ -534,3 +534,42 @@ struct PersonalToolbarWidthTests {
         #expect(!PersonalToolbarLayout.usesTwoRows(ideal: 980, available: 0), "unmeasured width keeps one row")
     }
 }
+
+@MainActor
+struct PersonalEstimatedMonitorTrimTests {
+    /// Left monitor sits lower: its top 161 rows are the black area outside every monitor.
+    private func desktop(width: Int = 3840, height: Int = 1241, blackTop: Int, wallpaper: (UInt8, UInt8, UInt8)) throws -> CGImage {
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let i = (y * width + x) * 4
+                let outside = x < width / 2 && y < blackTop
+                pixels[i] = outside ? 0 : wallpaper.0
+                pixels[i + 1] = outside ? 0 : wallpaper.1
+                pixels[i + 2] = outside ? 0 : wallpaper.2
+                pixels[i + 3] = 255
+            }
+        }
+        let context = try #require(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                             bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        return try #require(context.makeImage())
+    }
+
+    @Test func blackAreaOutsideTheMonitorIsTrimmed() throws {
+        let monitors = PersonalEstimatedMonitors.estimate(image: try desktop(blackTop: 161, wallpaper: (2, 16, 26)))
+        #expect(monitors.map(\.top) == [161, 0])
+        #expect(monitors.map(\.height) == [1080, 1241])
+        #expect(monitors.map(\.width) == [1920, 1920])
+    }
+
+    @Test func darkButNotBlackWallpaperIsKept() throws {
+        let monitors = PersonalEstimatedMonitors.estimate(image: try desktop(blackTop: 0, wallpaper: (2, 16, 26)))
+        #expect(monitors.map(\.height) == [1241, 1241])
+    }
+
+    @Test func anAlmostEntirelyBlackColumnIsNotCollapsed() throws {
+        let monitors = PersonalEstimatedMonitors.estimate(image: try desktop(blackTop: 1200, wallpaper: (2, 16, 26)))
+        #expect(monitors.first?.height == 1241)
+    }
+}
