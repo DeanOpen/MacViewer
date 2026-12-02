@@ -16,6 +16,9 @@ extension PersonalReconnect {
 enum PersonalHomeLayout {
     /// Connect row (~640 pt) plus the sharing column (330 pt) and gaps, at this scale.
     static func stacksHostingCard(width: CGFloat, scale: CGFloat) -> Bool { width < 1040 * scale }
+
+    /// Paused sharing shrinks to a strip so familiar computers get the width.
+    static func collapsesSharing(phase: MacHostingModel.Phase, expanded: Bool) -> Bool { phase == .off && !expanded }
 }
 
 /// Home that fills the window: connect row on top, familiar computers as the
@@ -27,16 +30,28 @@ struct PersonalHome: View {
     @ObservedObject var model: ConnectionModel
     @ObservedObject var reconnect: PersonalReconnect
     let hostingCard: AnyView
+    var sharingPhase: MacHostingModel.Phase = .off
+    var startSharing: () -> Void = {}
     @Environment(\.personalMetrics) private var metrics
     @State private var focus: Field?
     @State private var renaming: String?
     @State private var nameDraft = ""
+    @State private var sharingExpanded = false
+    @State private var search = ""
+    @State private var confirmClear = false
     private enum Field { case partner, password }
 
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                if PersonalHomeLayout.stacksHostingCard(width: geometry.size.width, scale: metrics.scale) {
+                if PersonalHomeLayout.collapsesSharing(phase: sharingPhase, expanded: sharingExpanded) {
+                    VStack(alignment: .leading, spacing: metrics.size(20)) {
+                        connectRow
+                        sharingStrip
+                        computers
+                    }
+                    .padding(metrics.size(24))
+                } else if PersonalHomeLayout.stacksHostingCard(width: geometry.size.width, scale: metrics.scale) {
                     VStack(alignment: .leading, spacing: metrics.size(24)) {
                         connectRow
                         computers
@@ -147,7 +162,7 @@ struct PersonalHome: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("My computers").font(metrics.font(15, weight: .semibold))
-                    Text("Click to connect. Right-click to rename, change the password or remove.")
+                    Text("Click a computer and type its password. Right-click to rename or remove.")
                         .font(metrics.font(11)).foregroundColor(.secondary)
                 }
                 Spacer()
@@ -155,10 +170,23 @@ struct PersonalHome: View {
                     Button("Disconnect all", action: sessions.closeAll).buttonStyle(.borderless)
                         .foregroundColor(.red).font(metrics.font(11))
                 }
+                if reconnect.tileIDs.count > 10 {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass").foregroundColor(.secondary)
+                        TextField("Search name or ID", text: $search).textFieldStyle(.plain)
+                    }
+                    .font(metrics.font(12))
+                    .padding(.horizontal, 10).frame(width: metrics.size(220), height: metrics.size(28))
+                    .shapeBackground(Palette.field, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.border))
+                }
                 if !model.recentPartners.isEmpty {
-                    Button("Clear history", action: model.clearRecentPartners).buttonStyle(.borderless).font(metrics.font(11))
+                    Button("Clear history") { confirmClear = true }.buttonStyle(.borderless).font(metrics.font(11))
                 }
             }
+            .appDialog(L("Clear the list of computers?"), isPresented: $confirmClear, confirmation: true,
+                       message: L("Names and last connection details on this Mac are removed. Computers can be added again by connecting."),
+                       buttons: [DialogButton(title: L("Clear history"), role: .destructive, action: model.clearRecentPartners), .cancel()])
             if reconnect.tileIDs.isEmpty {
                 Text("Computers you connect to appear here. Next time, one click reconnects.")
                     .font(metrics.font(12)).foregroundColor(.secondary)
@@ -167,14 +195,37 @@ struct PersonalHome: View {
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.size(260)), spacing: metrics.size(12))],
                           spacing: metrics.size(12)) {
-                    ForEach(reconnect.tileIDs, id: \.self) { id in
-                        PersonalComputerTile(id: id, name: model.partnerName(id), state: reconnect.state(for: id),
+                    ForEach(visibleIDs, id: \.self) { id in
+                        let info = PersonalComputerHistory.info(for: id)
+                        PersonalComputerTile(id: id, name: model.partnerName(id) ?? info?.name, info: info,
+                                             state: reconnect.state(for: id),
                                              reconnect: reconnect, rename: { nameDraft = model.partnerName(id) ?? ""; renaming = id },
                                              remove: { model.removeRecent(id) })
                     }
                 }
             }
         }
+    }
+
+    private var visibleIDs: [String] {
+        reconnect.tileIDs.filter { id in
+            PersonalHomeFilter.matches(id: id, name: model.partnerName(id) ?? PersonalComputerHistory.info(for: id)?.name,
+                                       query: search)
+        }
+    }
+
+    private var sharingStrip: some View {
+        HStack(spacing: metrics.size(12)) {
+            Image(systemName: "laptopcomputer").foregroundColor(.teal)
+            Text("Share this Mac").font(metrics.font(13, weight: .semibold))
+            Text("Paused").font(metrics.font(12)).foregroundColor(.secondary)
+            Spacer()
+            Button("Details") { sharingExpanded = true }.buttonStyle(.borderless).font(metrics.font(12))
+            Button(action: startSharing) { Label("Start sharing this Mac", systemImage: "network") }
+                .prominentButton(tint: .systemTeal).controlSize(.regular)
+        }
+        .padding(.horizontal, metrics.size(16)).padding(.vertical, metrics.size(10))
+        .modifier(PersonalPanel())
     }
 
     private func errorLabel(_ text: String) -> some View {
@@ -187,6 +238,7 @@ struct PersonalHome: View {
 private struct PersonalComputerTile: View {
     let id: String
     let name: String?
+    let info: PersonalComputerHistory.Info?
     let state: PersonalTileState
     @ObservedObject var reconnect: PersonalReconnect
     let rename: () -> Void
@@ -219,10 +271,8 @@ private struct PersonalComputerTile: View {
         .onHover { hovering = $0 }
         .contextMenu {
             Button(state == .open ? "Show this computer" : "Connect") { reconnect.tap(id) }
-            Button("Connect with a different password…") { reconnect.connectWithDifferentPassword(id) }
             Divider()
             Button("Rename…", action: rename)
-            Button("Forget saved password") { reconnect.forgetPassword(id) }
             Button("Remove from history", action: remove)
         }
     }
@@ -237,9 +287,13 @@ private struct PersonalComputerTile: View {
                 .overlay(statusDot, alignment: .bottomTrailing)
             VStack(alignment: .leading, spacing: 3) {
                 Text(name ?? formattedID)
-                    .font(metrics.font(14, weight: .semibold, design: name == nil ? .monospaced : .default))
+                    .font(metrics.font(14, weight: .semibold, design: name == nil ? .rounded : .default)).digitsMonospaced()
                     .foregroundColor(.primary).lineLimit(1)
-                Text(subtitle).font(metrics.font(11)).foregroundColor(.secondary).lineLimit(1)
+                Text(subtitle).font(metrics.font(11)).foregroundColor(.secondary).lineLimit(1).digitsMonospaced()
+                if let info, state == .idle || state == .open {
+                    Text(LF("Last connected %@", PersonalComputerHistory.lastSeen(info.lastConnected)))
+                        .font(metrics.font(10)).foregroundColor(.secondary.opacity(0.8)).lineLimit(1)
+                }
             }
             Spacer(minLength: 4)
             if state == .connecting { ProgressView().controlSize(.small) }
@@ -263,10 +317,13 @@ private struct PersonalComputerTile: View {
 
     private var subtitle: String {
         switch state {
-        case .open: L("Open — click to show")
-        case .connecting: L("Connecting…")
-        case .needsPassword: L("Password needed")
-        default: name == nil ? L("Windows computer") : formattedID
+        case .open: return L("Open — click to show")
+        case .connecting: return L("Connecting…")
+        case .needsPassword: return L("Password needed")
+        default:
+            let base = name == nil ? L("Windows computer") : formattedID
+            guard let monitors = info?.monitors, monitors > 1 else { return base }
+            return base + " · " + LF("%ld monitors", monitors)
         }
     }
 

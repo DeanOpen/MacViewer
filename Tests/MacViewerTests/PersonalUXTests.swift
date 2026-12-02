@@ -773,3 +773,54 @@ struct PersonalCredentialCleanupTests {
         #expect(PersonalCredentials.grouped("1234567890") == "1 234 567 890")
     }
 }
+
+@MainActor
+struct PersonalComputerHistoryTests {
+    @Test func remembersNameMonitorsAndLastConnection() {
+        let defaults = freshDefaults()
+        let when = Date(timeIntervalSince1970: 1_796_000_000)
+        PersonalComputerHistory.record(id: "127292215", name: "L-VNHC-HADOAN02", monitors: 2, at: when, defaults: defaults)
+        let info = PersonalComputerHistory.info(for: "127 292 215", defaults: defaults)
+        #expect(info?.name == "L-VNHC-HADOAN02")
+        #expect(info?.monitors == 2)
+        #expect(info?.lastConnected == when)
+        PersonalComputerHistory.record(id: "127292215", name: nil, monitors: 0, at: when.addingTimeInterval(60), defaults: defaults)
+        #expect(PersonalComputerHistory.info(for: "127292215", defaults: defaults)?.name == "L-VNHC-HADOAN02",
+                "a later connection without a name keeps the known one")
+        #expect(PersonalComputerHistory.info(for: "127292215", defaults: defaults)?.monitors == 2)
+    }
+
+    @Test func lastConnectionReadsAsTodayYesterdayOrADate() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 15))!
+        let today = calendar.date(from: DateComponents(year: 2026, month: 12, day: 2, hour: 11, minute: 41))!
+        let yesterday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 9, minute: 5))!
+        let older = calendar.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 9))!
+        #expect(PersonalComputerHistory.lastSeen(today, now: now, calendar: calendar) == LF("Today %@", "11:41"))
+        #expect(PersonalComputerHistory.lastSeen(yesterday, now: now, calendar: calendar) == LF("Yesterday %@", "09:05"))
+        #expect(PersonalComputerHistory.lastSeen(older, now: now, calendar: calendar) == "20/11/2026")
+    }
+
+    @Test func searchMatchesNameOrIDLoosely() {
+        #expect(PersonalHomeFilter.matches(id: "127292215", name: "L-VNHC-HADOAN02", query: "hadoan"))
+        #expect(PersonalHomeFilter.matches(id: "127292215", name: nil, query: "127 292"))
+        #expect(PersonalHomeFilter.matches(id: "127292215", name: "Kế toán", query: "ke toan"))
+        #expect(!PersonalHomeFilter.matches(id: "127292215", name: "Kế toán", query: "kho"))
+        #expect(PersonalHomeFilter.matches(id: "1", name: nil, query: "  "))
+    }
+
+    @Test func historyKeepsThirtyComputers() {
+        let defaults = freshDefaults()
+        defaults.set((1...40).map { String(100_000_000 + $0) }, forKey: "MacViewer.recentPartners")
+        let model = ConnectionModel(adapter: ReconnectTestAdapter(), defaults: defaults, credentials: ReconnectTestCredentials())
+        #expect(model.recentPartners.count == 30)
+    }
+
+    @Test func pausedSharingCollapsesUnlessExpandedOrFailed() {
+        #expect(PersonalHomeLayout.collapsesSharing(phase: .off, expanded: false))
+        #expect(!PersonalHomeLayout.collapsesSharing(phase: .off, expanded: true))
+        #expect(!PersonalHomeLayout.collapsesSharing(phase: .failed, expanded: false))
+        #expect(!PersonalHomeLayout.collapsesSharing(phase: .sharing, expanded: false))
+    }
+}

@@ -708,3 +708,15 @@
 "Send this message" = "Gửi tin này";
 "Quick replies" = "Câu trả lời nhanh";
 "One message per line. They appear as buttons above the chat box and send with one click." = "Mỗi dòng một câu. Chúng hiện thành nút phía trên ô chat, bấm một lần là gửi.";
+
+/* Personal: richer Home */
+"Search name or ID" = "Tìm theo tên hoặc ID";
+"Clear the list of computers?" = "Xóa danh sách máy tính?";
+"Names and last connection details on this Mac are removed. Computers can be added again by connecting." = "Tên và thông tin kết nối gần nhất trên máy Mac này sẽ bị xóa. Máy sẽ được thêm lại khi bạn kết nối.";
+"Paused" = "Đang tạm dừng";
+"Details" = "Chi tiết";
+"Last connected %@" = "Lần cuối: %@";
+"Today %@" = "Hôm nay %@";
+"Yesterday %@" = "Hôm qua %@";
+"%ld monitors" = "%ld màn hình";
+"Click a computer and type its password. Right-click to rename or remove." = "Bấm vào máy rồi nhập mật khẩu. Nhấp phải để đổi tên hoặc xóa.";

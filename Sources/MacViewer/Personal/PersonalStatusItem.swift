@@ -107,6 +107,7 @@ final class PersonalStatusItem: NSObject, NSMenuDelegate {
     func install(sessions: SessionsModel, hosting: MacHostingModel) {
         self.sessions = sessions
         PersonalChatNotifier.shared.install(sessions: sessions)
+        PersonalComputerRecorder.shared.install(sessions: sessions)
         attention = PersonalMainWindow.reveal(when: Publishers.Merge(
             hosting.$pendingRequest.map { $0 != nil },
             hosting.$pendingSideSwitch.map { $0 != nil }).receive(on: RunLoop.main))

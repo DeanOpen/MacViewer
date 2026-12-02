@@ -151,7 +151,7 @@ final class ConnectionModel: ObservableObject {
         rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
         showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
-            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(10))
+            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
         partnerNames = defaults.dictionary(forKey: Self.partnerNamesKey) as? [String: String] ?? [:]
         self.audioPlayer.onPlaybackError = { [weak self] error in self?.audioPlaybackFailed(error) }
@@ -586,7 +586,7 @@ final class ConnectionModel: ObservableObject {
     /// Re-reads history and nicknames that another session's model changed.
     func reloadHistory() {
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
-            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(10))
+            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
         partnerNames = defaults.dictionary(forKey: Self.partnerNamesKey) as? [String: String] ?? [:]
     }
@@ -759,7 +759,7 @@ final class ConnectionModel: ObservableObject {
         guard defaults.bool(forKey: Self.rememberPartnersKey) else { return }
         recentPartners.removeAll { $0 == identifier }
         recentPartners.insert(identifier, at: 0)
-        recentPartners = Array(recentPartners.prefix(10))
+        recentPartners = Array(recentPartners.prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK: keep 30
         defaults.set(recentPartners, forKey: Self.recentPartnersKey)
     }
 

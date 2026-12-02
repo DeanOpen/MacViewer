@@ -708,3 +708,15 @@
 "Send this message" = "Send this message";
 "Quick replies" = "Quick replies";
 "One message per line. They appear as buttons above the chat box and send with one click." = "One message per line. They appear as buttons above the chat box and send with one click.";
+
+/* Personal: richer Home */
+"Search name or ID" = "Search name or ID";
+"Clear the list of computers?" = "Clear the list of computers?";
+"Names and last connection details on this Mac are removed. Computers can be added again by connecting." = "Names and last connection details on this Mac are removed. Computers can be added again by connecting.";
+"Paused" = "Paused";
+"Details" = "Details";
+"Last connected %@" = "Last connected %@";
+"Today %@" = "Today %@";
+"Yesterday %@" = "Yesterday %@";
+"%ld monitors" = "%ld monitors";
+"Click a computer and type its password. Right-click to rename or remove." = "Click a computer and type its password. Right-click to rename or remove.";

@@ -40,7 +40,8 @@ struct ConnectionView: View {
                     .id(ObjectIdentifier(session))
             } else {
                 // PERSONAL-HOOK: wide Home with one-click reconnect.
-                PersonalHome(sessions: sessions, model: model, reconnect: .shared(sessions), hostingCard: AnyView(hostingCard))
+                PersonalHome(sessions: sessions, model: model, reconnect: .shared(sessions), hostingCard: AnyView(hostingCard),
+                             sharingPhase: hosting.phase, startSharing: hosting.start)
             }
         }
         .edgesIgnoringSafeArea(.top)
