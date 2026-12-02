@@ -392,10 +392,7 @@ struct RemoteSessionCommands: Commands {
                 set: { displayScaleRaw = ($0 ? RemoteDisplayScale.fit : RemoteDisplayScale.actualSize).rawValue }))
                 .keyboardShortcut("f", modifiers: [.control, .option, .command])
                 .disabled(model.phase != .connected)
-            Toggle(L(model.showRemoteCursor ? "Show remote cursor" : "Hide remote cursor"), isOn: Binding(
-                get: { model.showRemoteCursor }, set: { model.setShowRemoteCursor($0) }))
-                .keyboardShortcut("p", modifiers: [.control, .option, .command])
-                .disabled(model.phase != .connected)
+            // PERSONAL-HOOK: the remote cursor is always off (PersonalPrivacy), so it has no toggle.
             Divider()
             // PERSONAL-HOOK: Ctrl-Alt-Delete and Lock from the keyboard; ⌃⌥⌘ keys are never forwarded.
             Button(L("Send Ctrl-Alt-Delete")) { model.releaseRemoteInput(); model.performRemoteAction(.controlAltDelete) }

@@ -68,6 +68,10 @@ Các bài kiểm thử tổng hợp không thay thế phần kiểm chứng này
 - **Chat & Tệp** (kèm số tin chưa đọc): chat, gửi tệp, chụp và quay màn hình, thư mục ảnh chụp.
 - Trước khi kết nối xong, thanh chỉ có tên máy và nút **Hủy**.
 
+## Con trỏ và hình nền remote
+
+Luôn tắt, không có công tắc (`PersonalPrivacy`): không vẽ con trỏ của máy bên kia (chỉ dùng con trỏ Mac), và gửi lệnh ẩn hình nền mỗi khi bật điều khiển. Muốn đổi lại thì sửa hằng số trong `Sources/MacViewer/Personal/PersonalPrivacy.swift`; các test upstream liên quan tự chạy lại khi hằng số bật.
+
 ## Kích thước hiển thị
 
 - **Kích thước thật**: 1 pixel máy bên kia = 1 điểm trên Mac. Màn 1080p bên kia hiện đúng cỡ thật trên Retina.
@@ -75,8 +79,8 @@ Các bài kiểm thử tổng hợp không thay thế phần kiểm chứng này
 
 ## Trang chính và kết nối lại
 
-- Không giới hạn chiều rộng. **Máy tính của tôi**: bấm một lần là kết nối bằng mật khẩu đã lưu, hoặc hiện tab nếu đang mở.
-- Mật khẩu đã lưu bị từ chối: tab tự đóng, ô của máy đó hỏi mật khẩu mới. Không tự thử lại, vì máy Windows có thể khóa khi sai nhiều lần. Mật khẩu cũ giữ đến khi mật khẩu mới kết nối được.
+- Không giới hạn chiều rộng. **Máy tính của tôi**: bấm ô của một máy để nhập mật khẩu ngay trên ô đó rồi Enter; nếu máy đang mở thì bấm là hiện tab.
+- Mật khẩu UltraViewer **không bao giờ được lưu hay tự điền** (`PersonalPrivacy.savesPasswords = false`), vì mật khẩu bên Windows đổi sau mỗi lần khởi động lại. Mật khẩu bị từ chối: tab tự đóng, ô hỏi lại, không tự thử lại. Mật khẩu cũ còn trong Keychain từ trước không được dùng; xóa hết bằng **Cài đặt › Forget saved passwords**.
 - Nhấp phải ô: kết nối bằng mật khẩu khác, đổi tên, quên mật khẩu đã lưu, xóa khỏi lịch sử.
 - ⌘L: về trang chính và nhảy vào ô ID.
 - **Cài đặt › Giao diện › Cỡ giao diện**: Nhỏ / Vừa / Lớn / Rất lớn, áp dụng cho trang chính, tab và thanh công cụ.

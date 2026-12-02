@@ -96,9 +96,6 @@ struct PersonalHome: View {
                 .prominentButton().controlSize(.large)
                 .disabled(!model.canConnect && sessions.activeSession(for: model.partnerID) == nil)
             }
-            Toggle("Remember password on this Mac", isOn: Binding(
-                get: { model.rememberPassword }, set: { model.setRememberPassword($0) }))
-                .toggleStyle(.checkbox).font(metrics.font(12))
             if let error = sessions.formError ?? model.errorMessage { errorLabel(error) }
         }
         .padding(metrics.size(20))
@@ -169,7 +166,6 @@ private struct PersonalComputerTile: View {
     let remove: () -> Void
     @Environment(\.personalMetrics) private var metrics
     @State private var password = ""
-    @State private var remember = true
     @State private var hovering = false
 
     private var formattedID: String { SessionsModel.formattedID(id) }
@@ -254,7 +250,6 @@ private struct PersonalComputerTile: View {
                 .textFieldStyle(.roundedBorder).font(metrics.font(13))
                 .submitAction(submit)
             HStack {
-                Toggle("Remember", isOn: $remember).toggleStyle(.checkbox).font(metrics.font(11))
                 Spacer()
                 Button("Cancel") { password = ""; reconnect.cancel(id) }.controlSize(.small)
                 Button("Connect", action: submit).prominentButton().controlSize(.small).disabled(password.isEmpty)
@@ -264,7 +259,7 @@ private struct PersonalComputerTile: View {
 
     private func submit() {
         guard !password.isEmpty else { return }
-        reconnect.submit(id, password: password, remember: remember)
+        reconnect.submit(id, password: password, remember: false)
         password = ""
     }
 }

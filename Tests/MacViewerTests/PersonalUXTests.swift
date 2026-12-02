@@ -114,8 +114,7 @@ struct PersonalReconnectTests {
 
     @Test func wrongPasswordClosesTabAndAsks() async throws {
         let (reconnect, sessions, adapter, credentials) = make()
-        credentials.values[id] = "old"
-        reconnect.tap(id)
+        reconnect.submit(id, password: "typed", remember: false)
         #expect(sessions.sessions.count == 1)
         #expect(reconnect.state(for: id) == .connecting)
         try await settle { adapter.continuations.count == 1 }
@@ -127,13 +126,12 @@ struct PersonalReconnectTests {
         }
         #expect(error != nil)
         #expect(adapter.connections == 1)
-        #expect(credentials.values[id] == "old")
+        #expect(credentials.values.isEmpty, "a typed password is never saved")
     }
 
-    @Test func tapAfterRejectedPasswordDoesNotRetryTheSavedOne() async throws {
-        let (reconnect, sessions, adapter, credentials) = make()
-        credentials.values[id] = "old"
-        reconnect.tap(id)
+    @Test func tapAfterRejectedPasswordDoesNotRetry() async throws {
+        let (reconnect, sessions, adapter, _) = make()
+        reconnect.submit(id, password: "typed", remember: false)
         try await settle { adapter.continuations.count == 1 }
         adapter.continuations[0].finish(throwing: UltraViewerRelaySession.Failure.wrongPassword)
         try await settle { sessions.sessions.isEmpty }
@@ -146,10 +144,18 @@ struct PersonalReconnectTests {
         }
     }
 
-    @Test func otherFailureKeepsTab() async throws {
+    @Test func savedPasswordsAreNotUsedForOneClick() {
         let (reconnect, sessions, adapter, credentials) = make()
-        credentials.values[id] = "pw"
+        credentials.values[id] = "old"
         reconnect.tap(id)
+        #expect(reconnect.state(for: id) == .needsPassword(error: nil))
+        #expect(sessions.sessions.isEmpty)
+        #expect(adapter.connections == 0)
+    }
+
+    @Test func otherFailureKeepsTab() async throws {
+        let (reconnect, sessions, adapter, _) = make()
+        reconnect.submit(id, password: "pw", remember: false)
         try await settle { adapter.continuations.count == 1 }
         adapter.continuations[0].finish(throwing: UltraViewerRelaySession.Failure.partnerBlocked)
         try await settle { if case .failed = reconnect.state(for: id) { return true }; return false }
@@ -157,9 +163,8 @@ struct PersonalReconnectTests {
     }
 
     @Test func openSessionTapSelectsTab() async throws {
-        let (reconnect, sessions, adapter, credentials) = make()
-        credentials.values[id] = "pw"
-        reconnect.tap(id)
+        let (reconnect, sessions, adapter, _) = make()
+        reconnect.submit(id, password: "pw", remember: false)
         try await settle { adapter.continuations.count == 1 }
         adapter.continuations[0].yield(.connected(info()))
         try await settle { reconnect.state(for: id) == .open }
@@ -205,6 +210,8 @@ private final class ReconnectTestAdapter: MacViewerSessionAdapter {
         return pair.stream
     }
     func send(_ input: RemoteInput) async throws {}
+    var commands: [RemoteControlCommands.Message] = []
+    func sendCommand(_ message: RemoteControlCommands.Message, requiresControl: Bool) async throws { commands.append(message) }
     func disconnect() {}
 }
 
@@ -571,5 +578,73 @@ struct PersonalEstimatedMonitorTrimTests {
     @Test func anAlmostEntirelyBlackColumnIsNotCollapsed() throws {
         let monitors = PersonalEstimatedMonitors.estimate(image: try desktop(blackTop: 1200, wallpaper: (2, 16, 26)))
         #expect(monitors.first?.height == 1241)
+    }
+}
+
+@MainActor
+struct PersonalPrivacyDefaultsTests {
+    private let id = "137792172"
+
+    private func connected(allowsInput: Bool, credentials: ReconnectTestCredentials = ReconnectTestCredentials(),
+                           defaults: UserDefaults) async throws -> (ConnectionModel, ReconnectTestAdapter) {
+        _ = NSApplication.shared
+        let adapter = ReconnectTestAdapter()
+        let model = ConnectionModel(adapter: adapter, defaults: defaults, credentials: credentials)
+        model.partnerID = id
+        model.password = "typed"
+        model.connect()
+        for _ in 0..<200 where adapter.continuations.isEmpty { await Task.yield() }
+        adapter.continuations[0].yield(.connected(RemoteSessionInfo(partnerID: id, allowsRemoteInput: allowsInput)))
+        for _ in 0..<200 where model.phase != .connected { await Task.yield() }
+        for _ in 0..<50 { await Task.yield() }
+        return (model, adapter)
+    }
+
+    private func sent(_ adapter: ReconnectTestAdapter, _ message: RemoteControlCommands.Message) -> Bool {
+        adapter.commands.contains { $0.payload == message.payload }
+    }
+
+    @Test func passwordsAreNeverSavedOrFilled() async throws {
+        let defaults = freshDefaults()
+        defaults.set(true, forKey: ConnectionModel.rememberPasswordKey)
+        let credentials = ReconnectTestCredentials()
+        credentials.values[id] = "old"
+        let probe = ConnectionModel(adapter: ReconnectTestAdapter(), defaults: defaults, credentials: credentials)
+        probe.partnerID = id
+        #expect(probe.password.isEmpty)
+        #expect(!probe.rememberPassword)
+        probe.setRememberPassword(true)
+        #expect(!probe.rememberPassword)
+        let (model, _) = try await connected(allowsInput: true, credentials: credentials, defaults: defaults)
+        defer { model.disconnect() }
+        #expect(credentials.values[id] == "old")
+    }
+
+    @Test func remoteCursorIsAlwaysOff() async throws {
+        let defaults = freshDefaults()
+        defaults.set(true, forKey: ConnectionModel.showRemoteCursorKey)
+        let (model, adapter) = try await connected(allowsInput: true, defaults: defaults)
+        defer { model.disconnect() }
+        #expect(!model.showRemoteCursor)
+        model.setShowRemoteCursor(true)
+        #expect(!model.showRemoteCursor)
+        #expect(sent(adapter, RemoteControlCommands.cursorPositions(enabled: false)))
+        #expect(!sent(adapter, RemoteControlCommands.cursorPositions(enabled: true)))
+    }
+
+    @Test func remoteWallpaperIsHiddenOnceControlIsOn() async throws {
+        let (model, adapter) = try await connected(allowsInput: true, defaults: freshDefaults())
+        defer { model.disconnect() }
+        #expect(sent(adapter, RemoteControlCommands.wallpaper(visible: false)))
+    }
+
+    @Test func remoteWallpaperIsHiddenWhenControlIsTurnedOnLater() async throws {
+        let (model, adapter) = try await connected(allowsInput: true, defaults: freshDefaults())
+        defer { model.disconnect() }
+        model.setControlEnabled(false)
+        adapter.commands.removeAll()
+        model.setControlEnabled(true)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(sent(adapter, RemoteControlCommands.wallpaper(visible: false)))
     }
 }

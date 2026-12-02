@@ -148,8 +148,8 @@ final class ConnectionModel: ObservableObject {
         self.inputBufferCapacity = inputBufferCapacity
         defaults.register(defaults: [Self.rememberPartnersKey: true, Self.rememberPasswordKey: true,
                                       Self.showRemoteCursorKey: true])
-        rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey)
-        showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey)
+        rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
+        showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
             ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(10))
             : []
@@ -172,6 +172,7 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setRememberPassword(_ enabled: Bool) {
+        let enabled = enabled && PersonalPrivacy.savesPasswords // PERSONAL-HOOK: never save passwords.
         rememberPassword = enabled
         defaults.set(enabled, forKey: Self.rememberPasswordKey)
         credentialMessage = nil
@@ -313,6 +314,7 @@ final class ConnectionModel: ObservableObject {
             guard inputBuffer?.isFinished == false else { return }
         } else { enqueueInput(.releaseAll) }
         controlEnabled = enabled
+        if enabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
     }
 
     func send(_ input: RemoteInput) {
@@ -399,6 +401,7 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setShowRemoteCursor(_ enabled: Bool) {
+        let enabled = enabled && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK: remote cursor always off.
         showRemoteCursor = enabled
         defaults.set(enabled, forKey: Self.showRemoteCursorKey)
         updateRemoteCursor()
@@ -477,6 +480,7 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setWallpaperVisible(_ visible: Bool) {
+        let visible = visible && PersonalPrivacy.showsRemoteWallpaper // PERSONAL-HOOK: remote wallpaper always off.
         sendCommands([RemoteControlCommands.wallpaper(visible: visible)], requiresControl: true)
     }
 
@@ -627,6 +631,7 @@ final class ConnectionModel: ObservableObject {
             startInput()
             // Start in control when the partner allows it; View only stays one click away.
             if info.allowsRemoteInput { controlEnabled = true }
+            if controlEnabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
             sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor)], requiresControl: false)
             let token = generation
             tools.activate(sendChat: { [weak self] text in

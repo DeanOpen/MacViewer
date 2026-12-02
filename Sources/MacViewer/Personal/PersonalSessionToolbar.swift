@@ -205,12 +205,6 @@ struct PersonalSessionToolbar: View {
             displayScale = mode == .fit ? .fit : .actualSize
         }
         menu.toggle("Smooth scaling", isOn: smoothScaling) { smoothScaling = $0 }
-        if let set = callbacks.setShowRemoteCursor {
-            menu.toggle("Show remote cursor", isOn: callbacks.showRemoteCursor, action: set)
-        }
-        if let set = callbacks.setWallpaper {
-            menu.toggle("Show remote wallpaper", isOn: callbacks.wallpaperVisible, enabled: canControl, action: set)
-        }
         if let open = callbacks.openMonitorWindow, callbacks.monitors.count > 1 {
             menu.separator()
             for monitor in callbacks.monitors {
