@@ -700,3 +700,39 @@ struct PersonalAspectFitTests {
                                               windowSize: CGSize(width: 1, height: 1)) == nil)
     }
 }
+
+@MainActor
+struct PersonalChatTests {
+    @Test func quickRepliesHaveDefaultsAndCanBeEdited() {
+        let defaults = freshDefaults()
+        #expect(PersonalQuickReplies.load(defaults).first == "Đợi em chút nhé")
+        #expect(PersonalQuickReplies.load(defaults).count == 5)
+        PersonalQuickReplies.save(["  Xong rồi ạ  ", "", "Cảm ơn"], defaults: defaults)
+        #expect(PersonalQuickReplies.load(defaults) == ["Xong rồi ạ", "Cảm ơn"])
+        PersonalQuickReplies.save([], defaults: defaults)
+        #expect(PersonalQuickReplies.load(defaults).isEmpty, "an emptied list stays empty")
+    }
+
+    @Test func quickReplySendsWithoutLosingTheDraft() async throws {
+        let tools = SessionToolsModel(defaults: freshDefaults())
+        var sent: [String] = []
+        tools.activate(sendChat: { sent.append($0) }, sendClipboard: { _ in }, setSharing: { _ in })
+        tools.draft = "đang gõ dở"
+        PersonalQuickReplies.send("Đợi em chút nhé", tools: tools)
+        for _ in 0..<50 where tools.messages.isEmpty { await Task.yield() }
+        #expect(sent == ["Đợi em chút nhé"])
+        #expect(tools.messages.last?.text == "Đợi em chút nhé")
+        #expect(tools.draft == "đang gõ dở")
+    }
+
+    @Test func onlyNewIncomingMessagesNotify() {
+        let messages = [SessionChatMessage(text: "a", isOutgoing: false), SessionChatMessage(text: "b", isOutgoing: true),
+                        SessionChatMessage(text: "c", isOutgoing: false)]
+        #expect(PersonalChatNotifier.newIncoming(in: messages, after: 1).map(\.text) == ["c"])
+        #expect(PersonalChatNotifier.newIncoming(in: messages, after: 3).isEmpty)
+        #expect(PersonalChatNotifier.newIncoming(in: messages, after: 5).isEmpty, "a cleared transcript is not new")
+        #expect(PersonalChatNotifier.badge(0) == nil)
+        #expect(PersonalChatNotifier.badge(4) == "4")
+        #expect(PersonalChatNotifier.badge(150) == "99+")
+    }
+}

@@ -47,6 +47,7 @@ struct RemoteSessionView: View {
         model.releaseRemoteInput()
         showChatSidebar.toggle()
         if showChatSidebar { readMessages = model.tools.messages.count }
+        if showChatSidebar { PersonalChatFocus.focusComposer(model.tools) } // PERSONAL-HOOK: type right away.
     }
 
     /// Chat docked beside the remote screen; collapse it with the chevron.
@@ -180,7 +181,7 @@ struct RemoteSessionView: View {
             .animation(.easeInOut(duration: 0.18), value: showChatSidebar)
             // PERSONAL-HOOK: an incoming file opens chat so it can be saved.
             .onChange(of: model.tools.transfers.values.filter { $0.state == .offered }.count) { offers in
-                if offers > 0, !showChatSidebar { toggleChatSidebar() }
+                if offers > 0, !showChatSidebar { model.releaseRemoteInput(); showChatSidebar = true }
             }
             .onChange(of: showChatSidebar) { shown in
                 if shown { readMessages = model.tools.messages.count }

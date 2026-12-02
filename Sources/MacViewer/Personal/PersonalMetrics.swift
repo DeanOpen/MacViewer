@@ -84,5 +84,8 @@ struct PersonalSettingsSection: View {
             Text("Connect to recent computers from the menu bar. Closing the window keeps sessions running.")
                 .font(.caption).foregroundColor(.secondary)
         }
+        Section(header: Text("Chat")) {
+            PersonalQuickRepliesEditor()
+        }
     }
 }

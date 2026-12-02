@@ -703,3 +703,8 @@
 
 /* Personal: aspect fit */
 "Fit window to the remote screen" = "Ôm cửa sổ theo màn hình remote";
+
+/* Personal: chat */
+"Send this message" = "Gửi tin này";
+"Quick replies" = "Câu trả lời nhanh";
+"One message per line. They appear as buttons above the chat box and send with one click." = "Mỗi dòng một câu. Chúng hiện thành nút phía trên ô chat, bấm một lần là gửi.";

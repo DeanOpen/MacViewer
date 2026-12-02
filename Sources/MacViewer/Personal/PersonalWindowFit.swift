@@ -42,7 +42,7 @@ enum PersonalWindowFit {
         }
     }
 
-    private static func remoteScreen(in view: NSView?) -> RemoteScreenNSView? {
+    static func remoteScreen(in view: NSView?) -> RemoteScreenNSView? {
         guard let view, !view.isHidden else { return nil }
         if let remote = view as? RemoteScreenNSView { return remote }
         for subview in view.subviews { if let remote = remoteScreen(in: subview) { return remote } }

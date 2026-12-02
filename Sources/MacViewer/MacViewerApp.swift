@@ -361,7 +361,10 @@ struct RemoteSessionCommands: Commands {
     var body: some Commands {
         CommandGroup(before: .toolbar) {
             // PERSONAL-HOOK: the named remote tools stay visible in every session.
-            Button(L(showChat ? "Hide Chat" : "Show Chat")) { model.releaseRemoteInput(); showChat.toggle() }
+            Button(L(showChat ? "Hide Chat" : "Show Chat")) {
+                model.releaseRemoteInput(); showChat.toggle()
+                if showChat { PersonalChatFocus.focusComposer(model.tools) } // PERSONAL-HOOK: type right away.
+            }
                 .keyboardShortcut("c", modifiers: [.control, .option, .command])
                 .disabled(!model.tools.isActive)
             Divider()

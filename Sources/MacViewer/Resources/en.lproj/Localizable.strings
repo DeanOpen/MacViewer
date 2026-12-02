@@ -703,3 +703,8 @@
 
 /* Personal: aspect fit */
 "Fit window to the remote screen" = "Fit window to the remote screen";
+
+/* Personal: chat */
+"Send this message" = "Send this message";
+"Quick replies" = "Quick replies";
+"One message per line. They appear as buttons above the chat box and send with one click." = "One message per line. They appear as buttons above the chat box and send with one click.";
