@@ -570,6 +570,26 @@ struct PersonalEstimatedMonitorTrimTests {
         #expect(monitors.map(\.width) == [1920, 1920])
     }
 
+    /// HADOAN02: monitor 1 sits 161 rows lower (black above), monitor 2 is 161 rows shorter (black below).
+    @Test func blackAboveOneMonitorAndBelowTheOtherAreBothTrimmed() throws {
+        let width = 3840, height = 1241
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let outside = x < width / 2 ? y < 161 : y >= 1080
+                let i = (y * width + x) * 4
+                if !outside { pixels[i] = 2; pixels[i + 1] = 16; pixels[i + 2] = 26 }
+                pixels[i + 3] = 255
+            }
+        }
+        let context = try #require(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                             bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let monitors = PersonalEstimatedMonitors.estimate(image: try #require(context.makeImage()))
+        #expect(monitors.map(\.top) == [161, 0])
+        #expect(monitors.map(\.height) == [1080, 1080])
+    }
+
     @Test func darkButNotBlackWallpaperIsKept() throws {
         let monitors = PersonalEstimatedMonitors.estimate(image: try desktop(blackTop: 0, wallpaper: (2, 16, 26)))
         #expect(monitors.map(\.height) == [1241, 1241])
