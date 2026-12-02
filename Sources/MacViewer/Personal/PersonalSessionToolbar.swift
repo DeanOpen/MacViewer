@@ -42,6 +42,7 @@ struct PersonalSessionToolbar: View {
     @AppStorage(PersonalDisplayScale.pointSizedKey) private var pointSized = true
     @AppStorage(RemoteAudioPlayer.volumeKey) private var audioVolume = 1.0
     @State private var confirmRestart = false
+    @State private var confirmDisconnect = false
     @State private var showCustomQuality = false
     @State private var customQuality = 45.0
 
@@ -65,6 +66,9 @@ struct PersonalSessionToolbar: View {
                    message: L("The remote session will disconnect. Unsaved work on that computer may be lost."),
                    buttons: [DialogButton(title: L("Restart remote computer"), role: .destructive) { callbacks.restart?() },
                              .cancel()])
+        .appDialog(LF("Disconnect from %@?", peerName), isPresented: $confirmDisconnect, confirmation: true,
+                   message: L("Reconnecting needs the password from the Windows computer again."),
+                   buttons: [DialogButton(title: L("Disconnect"), role: .destructive, action: callbacks.disconnect), .cancel()])
         .appDialog(L("Capture failed"), isPresented: Binding(
             get: { capture.errorMessage != nil }, set: { if !$0 { capture.clearError() } }),
                    message: capture.errorMessage, buttons: [.cancel(L("OK"), action: capture.clearError)])
@@ -130,7 +134,9 @@ struct PersonalSessionToolbar: View {
         remoteAction("Ctrl-Alt-Del", symbol: "command", action: callbacks.secureAttention)
         remoteAction("Lock", symbol: "lock", action: callbacks.lockScreen)
         controlSwitch
-        Button(action: callbacks.disconnect) {
+        // Apart from Control, and confirmed: reconnecting needs the password again.
+        Divider().frame(height: metrics.size(18))
+        Button { callbacks.releaseInput(); confirmDisconnect = true } label: {
             Label("Disconnect", systemImage: "power").foregroundColor(.red)
                 .padding(.horizontal, metrics.size(9)).frame(height: metrics.size(24))
                 .shapeBackground(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
@@ -302,7 +308,7 @@ struct PersonalSessionToolbar: View {
                                                               controlEnabled: controlEnabled)
             Button { callbacks.releaseInput(); action() } label: {
                 Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
-                    .padding(.horizontal, metrics.size(8)).frame(height: metrics.size(24))
+                    .padding(.horizontal, metrics.size(6)).frame(height: metrics.size(24))
                     .shapeBackground(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
             }
             .disabled(reason != nil)

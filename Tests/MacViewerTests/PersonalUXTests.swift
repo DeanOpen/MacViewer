@@ -824,3 +824,61 @@ struct PersonalComputerHistoryTests {
         #expect(!PersonalHomeLayout.collapsesSharing(phase: .sharing, expanded: false))
     }
 }
+
+@MainActor
+struct PersonalAuditFixesTests {
+    private let id = "127292215"
+
+    private func session(_ name: String = #function) -> (SessionsModel, ConnectionModel, ReconnectTestAdapter) {
+        _ = NSApplication.shared
+        let defaults = freshDefaults(name)
+        let adapter = ReconnectTestAdapter()
+        let credentials = ReconnectTestCredentials()
+        let build = { ConnectionModel(adapter: adapter, defaults: defaults, credentials: credentials) }
+        let sessions = SessionsModel(form: build(), makeModel: build)
+        return (sessions, sessions.connect(partnerID: id, password: "first")!, adapter)
+    }
+
+    @Test func retryReconnectsTheSameTabWithTheTypedPassword() async throws {
+        let (sessions, model, adapter) = session()
+        for _ in 0..<200 where adapter.continuations.isEmpty { await Task.yield() }
+        adapter.continuations[0].finish(throwing: UltraViewerRelaySession.Failure.wrongPassword)
+        for _ in 0..<200 where model.phase != .disconnected { await Task.yield() }
+        PersonalRetry.retry(model, password: " new\u{200B} ")
+        for _ in 0..<200 where adapter.passwords.count < 2 { await Task.yield() }
+        #expect(adapter.passwords == ["first", "new"])
+        #expect(sessions.sessions.count == 1)
+        #expect(model.phase == .connecting)
+    }
+
+    @Test func monitorWindowDisconnectClosesTheTab() {
+        let (sessions, model, _) = session()
+        let windows = PersonalSessionWindows()
+        windows.configure(sessions: sessions) { _ in AnyView(EmptyView()) }
+        windows.closeSession(model)
+        #expect(sessions.sessions.isEmpty)
+    }
+
+    @Test func unreadCountsIncomingMessagesSinceTheTabWasLastSeen() {
+        let tracker = PersonalUnreadTracker()
+        let key = ObjectIdentifier(NSObject())
+        let messages = [SessionChatMessage(text: "a", isOutgoing: false), SessionChatMessage(text: "b", isOutgoing: true)]
+        #expect(tracker.unread(key, messages: messages) == 1)
+        tracker.markSeen(key, count: messages.count)
+        #expect(tracker.unread(key, messages: messages) == 0)
+        let more = messages + [SessionChatMessage(text: "c", isOutgoing: false), SessionChatMessage(text: "d", isOutgoing: true)]
+        #expect(tracker.unread(key, messages: more) == 1)
+        #expect(tracker.unread(key, messages: []) == 0, "a new session's empty transcript")
+    }
+
+    @Test func screenSizeHasNoThousandsSeparator() {
+        #expect(PersonalFormat.size(CGSize(width: 3840, height: 1241)) == "3840 × 1241")
+    }
+
+    @Test func shortcutListHasNoDuplicateKeys() {
+        let keys = PersonalShortcuts.all.flatMap(\.items).map(\.keys)
+        #expect(!keys.isEmpty)
+        #expect(Set(keys).count == keys.count)
+        #expect(keys.contains("⌃⌥⌘⌫") && keys.contains("⌃⌥⌘L") && keys.contains("⌘L"))
+    }
+}

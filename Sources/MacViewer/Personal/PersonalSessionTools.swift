@@ -143,3 +143,8 @@ struct PersonalChatResizeHandle: View {
 
     @State private var lastTranslation: CGFloat?
 }
+
+enum PersonalFormat {
+    /// Plain digits: SwiftUI's localized interpolation printed "3.840 × 1.241".
+    static func size(_ size: CGSize) -> String { "\(Int(size.width)) × \(Int(size.height))" }
+}

@@ -28,7 +28,7 @@ struct PersonalTabBar: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 4) {
                     ForEach(Array(sessions.sessions.enumerated()), id: \.offset) { _, session in
-                        PersonalSessionTab(session: session, name: names[session.normalizedTarget],
+                        PersonalSessionTab(session: session, tools: session.tools, name: names[session.normalizedTarget],
                                            isSelected: sessions.selected === session,
                                            isDetached: windows.isDetached(session),
                                            select: { select(session) }, close: { sessions.close(session) },
@@ -51,6 +51,8 @@ struct PersonalTabBar: View {
 
 private struct PersonalSessionTab: View {
     @ObservedObject var session: ConnectionModel
+    @ObservedObject var tools: SessionToolsModel
+    @ObservedObject private var tracker = PersonalUnreadTracker.shared
     let name: String?
     let isSelected: Bool
     let isDetached: Bool
@@ -72,6 +74,13 @@ private struct PersonalSessionTab: View {
             Text(name ?? session.remoteInfo?.displayName ?? PersonalCredentials.grouped(session.normalizedTarget))
                 .lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
+            if unread > 0 {
+                Text(unread > 99 ? "99+" : String(unread))
+                    .font(metrics.font(10, weight: .bold)).digitsMonospaced().foregroundColor(.white)
+                    .padding(.horizontal, 5).frame(minHeight: metrics.size(15))
+                    .shapeBackground(Color.red, in: Capsule())
+                    .help(LF("%ld unread messages", unread))
+            }
             Button(action: close) {
                 Image(systemName: "xmark").font(.system(size: 8, weight: .bold)).foregroundColor(.secondary)
                     .frame(width: 18, height: 18).contentShape(Rectangle())
@@ -100,6 +109,9 @@ private struct PersonalSessionTab: View {
                 }
             })
         .onHover { hovering = $0 }
+        .onAppear(perform: markSeenIfShown)
+        .onChange(of: tools.messages.count) { _ in markSeenIfShown() }
+        .onChange(of: isSelected) { _ in markSeenIfShown() }
         .help(isDetached ? L("Open in its own window. Click to bring that window forward.") : L(session.status))
         .contextMenu {
             if isDetached {
@@ -109,6 +121,15 @@ private struct PersonalSessionTab: View {
             }
             Button("Disconnect and close this tab", action: close)
         }
+    }
+
+    /// The selected tab and detached windows are on screen, so their messages are seen.
+    private var unread: Int {
+        isSelected || isDetached ? 0 : tracker.unread(ObjectIdentifier(session), messages: tools.messages)
+    }
+
+    private func markSeenIfShown() {
+        if isSelected || isDetached { tracker.markSeen(ObjectIdentifier(session), count: tools.messages.count) }
     }
 
     private var statusColor: Color {

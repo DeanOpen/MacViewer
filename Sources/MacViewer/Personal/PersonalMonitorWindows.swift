@@ -117,8 +117,9 @@ final class PersonalMonitorWindows: NSObject, NSWindowDelegate {
             window.delegate = self
             let view = PersonalMonitorView(model: model, presentation: presentation,
                                            arrange: { [weak self] in self?.arrange() },
+                                           merge: { [weak self] in self?.closeAll() },
                                            send: { [weak self] input in self?.send(input, index: monitor.index) })
-            window.contentView = NSHostingView(rootView: view.appLanguage())
+            window.contentView = NSHostingView(rootView: view.appLanguage().personalMetrics())
             windows[monitor.index] = window
             presentations[monitor.index] = presentation
         }
@@ -197,41 +198,81 @@ private struct PersonalMonitorView: View {
     @ObservedObject var model: ConnectionModel
     @ObservedObject var presentation: PersonalMonitorPresentation
     let arrange: () -> Void
+    var merge: () -> Void = {}
     let send: (RemoteInput) -> Void
+    @Environment(\.personalMetrics) private var metrics
     @AppStorage("MacViewer.smoothScreen") private var smoothScaling = true
     @AppStorage("MacViewer.scrollSensitivity") private var scrollSensitivity = 1.0
+    @State private var confirmDisconnect = false
+
+    private var peerName: String {
+        model.partnerName(model.partnerID) ?? model.remoteInfo?.displayName ?? PersonalCredentials.grouped(model.normalizedTarget)
+    }
+    private var actionReason: String? {
+        PersonalRemoteActions.disabledReason(isConnected: model.phase == .connected,
+                                             allowsControl: model.remoteInfo?.allowsRemoteInput == true,
+                                             controlEnabled: model.controlEnabled)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Label(LF("Monitor %ld", presentation.index), systemImage: "display")
-                Text("Fit to window").foregroundColor(.secondary)
-                Spacer()
-                Button("Arrange monitor windows", action: arrange)
-                    .help("Arrange monitor windows").accessibilityLabel("Arrange monitor windows")
-                Button("Toggle Full Screen") { model.releaseRemoteInput(); NSApp.keyWindow?.toggleFullScreen(nil) }
-                .help("Toggle Full Screen").accessibilityLabel("Toggle Full Screen")
-                Button(LocalizedStringKey(model.controlEnabled ? "Controlling" : "View only")) {
-                    model.setControlEnabled(!model.controlEnabled)
+            HStack(spacing: metrics.size(10)) {
+                Label(LF("Monitor %ld", presentation.index), systemImage: "display").font(metrics.font(12, weight: .semibold))
+                Button { model.releaseRemoteInput(); merge() } label: {
+                    Label("Merge", systemImage: "rectangle.on.rectangle.slash")
+                }
+                .help("Close the monitor windows and view this computer in one window again")
+                Button { arrange() } label: { Label("Arrange", systemImage: "rectangle.3.group") }
+                    .help("Arrange monitor windows")
+                SessionToolsButton(tools: model.tools, peerName: peerName, context: "Outgoing", onOpen: model.releaseRemoteInput)
+                Spacer(minLength: 8)
+                remoteAction("Ctrl-Alt-Del", symbol: "command") { model.performRemoteAction(.controlAltDelete) }
+                remoteAction("Lock", symbol: "lock") { model.performRemoteAction(.lockScreen) }
+                Button { model.setControlEnabled(!model.controlEnabled) } label: {
+                    Text(LocalizedStringKey(model.controlEnabled ? "Controlling" : "View only")).fontWeight(.medium)
+                        .foregroundColor(model.controlEnabled ? .white : .primary)
+                        .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(24))
+                        .shapeBackground(model.controlEnabled ? Color.accentColor : Color.primary.opacity(0.07),
+                                         in: RoundedRectangle(cornerRadius: 6))
                 }
                 .disabled(model.remoteInfo?.allowsRemoteInput != true)
+                Divider().frame(height: metrics.size(18))
+                Button { confirmDisconnect = true } label: {
+                    Label("Disconnect", systemImage: "power").foregroundColor(.red)
+                }
+                .help("End the connection to this computer")
             }
-            .font(.system(size: 12)).buttonStyle(.borderless).padding(8)
+            .font(metrics.font(12)).buttonStyle(.borderless)
+            .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(36))
             Divider()
             if let size = presentation.size {
                 RemoteScreenViewport(feed: presentation.feed, imageSize: size, displayScale: .fit,
                                      smoothScaling: smoothScaling, scrollSensitivity: scrollSensitivity,
                                      inputEnabled: model.controlEnabled, onSessionDigit: nil, onInput: send)
+                    .modifier(PersonalRemoteDropTarget(tools: model.tools, peerName: peerName))
             } else {
                 Text("This monitor is unavailable. Waiting for its desktop image.")
-                    .foregroundColor(.secondary).padding()
+                    .font(metrics.font(13)).foregroundColor(.secondary).padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Color(NSColor.windowBackgroundColor))
         .background(PersonalWindowFitBridge())
+        .appDialog(LF("Disconnect from %@?", peerName), isPresented: $confirmDisconnect, confirmation: true,
+                   message: L("Reconnecting needs the password from the Windows computer again."),
+                   buttons: [DialogButton(title: L("Disconnect"), role: .destructive) {
+                       PersonalSessionWindows.shared.closeSession(model)
+                   }, .cancel()])
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             model.releaseRemoteInput()
         }
+    }
+
+    private func remoteAction(_ title: String, symbol: String, _ action: @escaping () -> Void) -> some View {
+        Button { model.releaseRemoteInput(); action() } label: {
+            Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
+        }
+        .disabled(actionReason != nil)
+        .help(actionReason ?? L(title))
     }
 }

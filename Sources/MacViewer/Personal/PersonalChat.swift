@@ -181,3 +181,19 @@ final class PersonalChatNotifier {
         NSApp.dockTile.badgeLabel = nil
     }
 }
+
+/// Incoming chat messages a tab has not shown yet, for the tab bar badge.
+@MainActor
+final class PersonalUnreadTracker: ObservableObject {
+    static let shared = PersonalUnreadTracker()
+    @Published private var seen: [ObjectIdentifier: Int] = [:]
+
+    func unread(_ key: ObjectIdentifier, messages: [SessionChatMessage]) -> Int {
+        let start = min(seen[key] ?? 0, messages.count)
+        return messages[start...].filter { !$0.isOutgoing && $0.transferID == nil }.count
+    }
+
+    func markSeen(_ key: ObjectIdentifier, count: Int) {
+        if seen[key] != count { seen[key] = count }
+    }
+}

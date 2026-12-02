@@ -23,6 +23,7 @@ struct RemoteSessionView: View {
     @State private var confirmSideSwitch = false
     @State private var isSwitchingSides = false
     @Environment(\.locale) private var appLocale
+    @Environment(\.personalMetrics) private var personalMetrics // PERSONAL-HOOK
 
     var body: some View {
         let _ = appLocale
@@ -55,7 +56,7 @@ struct RemoteSessionView: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "bubble.left.and.bubble.right").foregroundColor(.secondary)
-                Text("Chat").font(.system(size: 12, weight: .semibold))
+                Text("Chat").font(personalMetrics.font(13, weight: .semibold)) // PERSONAL-HOOK
                 Spacer()
                 Button(action: toggleChatSidebar) { Image(systemName: "chevron.right") }
                     .buttonStyle(.borderless).help("Hide chat")
@@ -163,9 +164,8 @@ struct RemoteSessionView: View {
                             .modifier(PersonalRemoteDropTarget(tools: model.tools,
                                 peerName: model.partnerName(model.partnerID) ?? model.remoteInfo?.displayName ?? model.partnerID))
                     } else {
-                        SessionProgressView(phase: model.phase, status: model.status, error: model.errorMessage,
-                                            cancel: close,
-                                            back: close)
+                        // PERSONAL-HOOK: Retry with a new password right on the failure card.
+                        PersonalSessionProgressView(model: model, close: close)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -195,8 +195,8 @@ struct RemoteSessionView: View {
                 Spacer()
                 if agents.isActing || agents.isStoppedForSession { agentBadge }
                 PingBadge(milliseconds: model.pingMilliseconds)
-                if let size = model.remoteScreenSize { Text("\(Int(size.width)) × \(Int(size.height))").digitsMonospaced() }
-            }.font(.caption).foregroundColor(.secondary).padding(.horizontal, 10).padding(.vertical, 5).barBackground()
+                if let size = model.remoteScreenSize { Text(PersonalFormat.size(size)).digitsMonospaced() } // PERSONAL-HOOK
+            }.font(personalMetrics.font(11)) // PERSONAL-HOOK: footer follows Interface size..foregroundColor(.secondary).padding(.horizontal, 10).padding(.vertical, 5).barBackground()
         }
     }
 

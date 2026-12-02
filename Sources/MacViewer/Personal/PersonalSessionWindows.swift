@@ -84,6 +84,9 @@ final class PersonalSessionWindows: NSObject, NSWindowDelegate, ObservableObject
         PersonalMainWindow.show()
     }
 
+    /// Disconnect from a window that has no tab of its own (detached or a monitor window).
+    func closeSession(_ model: ConnectionModel) { sessions?.close(model) }
+
     func closeAll() {
         for window in Array(windows.values) { window.close() }
     }

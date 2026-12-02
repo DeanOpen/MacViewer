@@ -720,3 +720,21 @@
 "Yesterday %@" = "Yesterday %@";
 "%ld monitors" = "%ld monitors";
 "Click a computer and type its password. Right-click to rename or remove." = "Click a computer and type its password. Right-click to rename or remove.";
+
+/* Personal: audit fixes */
+"Disconnect from %@?" = "Disconnect from %@?";
+"Reconnecting needs the password from the Windows computer again." = "Reconnecting needs the password from the Windows computer again.";
+"Arrange" = "Arrange";
+"Keyboard Shortcuts" = "Keyboard Shortcuts";
+"Keyboard Shortcuts…" = "Keyboard Shortcuts…";
+"⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer." = "⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer.";
+"Tabs and windows" = "Tabs and windows";
+"Remote computer" = "Remote computer";
+"Monitors and view" = "Monitors and view";
+"Monitor 1–9" = "Monitor 1–9";
+"Back to the remote screen from chat" = "Back to the remote screen from chat";
+"New line in a message" = "New line in a message";
+"Delete old saved passwords" = "Delete old saved passwords";
+"MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions.";
+"The remote cursor and wallpaper are always off in this build." = "The remote cursor and wallpaper are always off in this build.";
+"%ld unread messages" = "%ld unread messages";

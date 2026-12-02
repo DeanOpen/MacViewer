@@ -720,3 +720,21 @@
 "Yesterday %@" = "Hôm qua %@";
 "%ld monitors" = "%ld màn hình";
 "Click a computer and type its password. Right-click to rename or remove." = "Bấm vào máy rồi nhập mật khẩu. Nhấp phải để đổi tên hoặc xóa.";
+
+/* Personal: audit fixes */
+"Disconnect from %@?" = "Ngắt kết nối khỏi %@?";
+"Reconnecting needs the password from the Windows computer again." = "Kết nối lại sẽ cần nhập lại mật khẩu từ máy Windows.";
+"Arrange" = "Sắp xếp";
+"Keyboard Shortcuts" = "Phím tắt";
+"Keyboard Shortcuts…" = "Phím tắt…";
+"⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer." = "Phím tắt ⌃⌥⌘ luôn ở lại trên Mac này, kể cả khi phím đang được gửi sang máy kia.";
+"Tabs and windows" = "Tab và cửa sổ";
+"Remote computer" = "Máy từ xa";
+"Monitors and view" = "Màn hình và hiển thị";
+"Monitor 1–9" = "Màn hình 1–9";
+"Back to the remote screen from chat" = "Từ chat quay về màn hình remote";
+"New line in a message" = "Xuống dòng trong tin nhắn";
+"Delete old saved passwords" = "Xóa mật khẩu cũ đã lưu";
+"MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer không còn lưu mật khẩu. Nút này xóa các mật khẩu còn sót trong Keychain từ phiên bản trước.";
+"The remote cursor and wallpaper are always off in this build." = "Bản này luôn tắt con trỏ và hình nền của máy từ xa.";
+"%ld unread messages" = "%ld tin chưa đọc";

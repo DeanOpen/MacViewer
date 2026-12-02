@@ -44,6 +44,11 @@ struct MacViewerApp: App {
                 Button(L("Check for Updates…")) { updater.check(userInitiated: true) }
             }
             RemoteSessionCommands(sessions: sessions)
+            // PERSONAL-HOOK: every shortcut on one page.
+            CommandGroup(after: .help) {
+                Button(L("Keyboard Shortcuts…")) { PersonalShortcutsWindow.show() }
+                    .keyboardShortcut("/", modifiers: [.command])
+            }
             CommandMenu(L("Connection")) {
                 Button(L("Connect")) { sessions.connectFromForm() }
                     .keyboardShortcut("k", modifiers: [.command])
@@ -96,17 +101,12 @@ struct MacViewerSettings: View {
     @AppStorage(FramedTCPTransport.skipCertificateCheckKey) private var skipCertificateCheck = false
 
     var body: some View {
-        TabView {
-            general.tabItem { Label("General", systemImage: "gearshape") }
-            AgentSettingsView(agents: agents).tabItem { Label("AI Agents", systemImage: "sparkles") }
-            about.tabItem { Label("About", systemImage: "info.circle") }
-        }
-        .frame(width: 560, height: 620)
+        // PERSONAL-HOOK: the same settings, split into tabs.
+        PersonalSettingsTabs(model: model, hosting: hosting, updater: updater, agents: agents).personalMetrics()
     }
 
     private var general: some View {
         Form {
-            PersonalSettingsSection() // PERSONAL-HOOK: Interface size and menu bar icon.
             Section(header: Text("Language")) {
                 Picker("App language", selection: $language) {
                     ForEach(AppLanguage.allCases) { option in
@@ -220,7 +220,7 @@ struct MacViewerSettings: View {
     }
 }
 
-private struct MasterPasswordSheet: View {
+struct MasterPasswordSheet: View { // PERSONAL-HOOK: shared with the tabbed settings.
     @ObservedObject var hosting: MacHostingModel
     @Environment(\.presentationMode) private var presentationMode
     @State private var password = ""
