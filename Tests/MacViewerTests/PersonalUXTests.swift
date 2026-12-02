@@ -668,3 +668,35 @@ struct PersonalPrivacyDefaultsTests {
         #expect(sent(adapter, RemoteControlCommands.wallpaper(visible: false)))
     }
 }
+
+@MainActor
+struct PersonalAspectFitTests {
+    @Test func windowHugsTheRemoteAspectInsideTheDisplay() throws {
+        // MacBook work area 1728×1080; toolbar, tabs and footer take 120 pt of height.
+        let frame = try #require(PersonalWindowFit.aspectFrame(
+            visibleFrame: CGRect(x: 0, y: 25, width: 1728, height: 1080),
+            imageSize: CGSize(width: 1920, height: 1080),
+            viewportSize: CGSize(width: 1500, height: 780), windowSize: CGSize(width: 1500, height: 900)))
+        // Content 960 high → 1706.67 wide at 16:9; window adds back the 120 pt of chrome.
+        #expect(abs(frame.width - 1706.67) < 0.5)
+        #expect(frame.height == 1080)
+        #expect(abs(frame.midX - 864) < 0.5)
+        #expect(frame.minY == 25)
+    }
+
+    @Test func aWideRemoteFitsByWidthAndCentersVertically() throws {
+        let frame = try #require(PersonalWindowFit.aspectFrame(
+            visibleFrame: CGRect(x: 0, y: 0, width: 1920, height: 1080),
+            imageSize: CGSize(width: 3840, height: 1080),
+            viewportSize: CGSize(width: 1000, height: 500), windowSize: CGSize(width: 1000, height: 580)))
+        #expect(frame.width == 1920)
+        #expect(abs(frame.height - (1920 / (3840.0 / 1080) + 80)) < 0.5)
+        #expect(abs(frame.midY - 540) < 0.5)
+    }
+
+    @Test func missingSizesFallBack() {
+        #expect(PersonalWindowFit.aspectFrame(visibleFrame: CGRect(x: 0, y: 0, width: 100, height: 100),
+                                              imageSize: .zero, viewportSize: CGSize(width: 1, height: 1),
+                                              windowSize: CGSize(width: 1, height: 1)) == nil)
+    }
+}

@@ -12,10 +12,41 @@ enum PersonalWindowFit {
             && point.y <= windowHeight
     }
 
+    /// The largest window inside `visibleFrame` whose remote area has the
+    /// remote image's aspect ratio, so fit mode leaves no black bars. The
+    /// toolbar, tabs, footer and chat keep their current size.
+    static func aspectFrame(visibleFrame: CGRect, imageSize: CGSize, viewportSize: CGSize,
+                            windowSize: CGSize) -> CGRect? {
+        guard imageSize.width > 0, imageSize.height > 0, viewportSize.width > 0, viewportSize.height > 0 else { return nil }
+        let chrome = CGSize(width: max(0, windowSize.width - viewportSize.width),
+                            height: max(0, windowSize.height - viewportSize.height))
+        let available = CGSize(width: visibleFrame.width - chrome.width, height: visibleFrame.height - chrome.height)
+        guard available.width > 0, available.height > 0 else { return nil }
+        let scale = min(available.width / imageSize.width, available.height / imageSize.height)
+        let size = CGSize(width: imageSize.width * scale + chrome.width, height: imageSize.height * scale + chrome.height)
+        return CGRect(x: visibleFrame.midX - size.width / 2, y: visibleFrame.midY - size.height / 2,
+                      width: size.width, height: size.height)
+    }
+
     static func fill(_ window: NSWindow, defaults: UserDefaults = .standard) {
         guard !window.styleMask.contains(.fullScreen), let screen = window.screen else { return }
         defaults.set(RemoteDisplayScale.fit.rawValue, forKey: RemoteDisplayScale.storageKey)
-        window.setFrame(screen.visibleFrame, display: true)
+        if let remote = remoteScreen(in: window.contentView), let image = remote.image,
+           let frame = aspectFrame(visibleFrame: screen.visibleFrame,
+                                   imageSize: CGSize(width: image.width, height: image.height),
+                                   viewportSize: remote.enclosingScrollView?.contentSize ?? remote.bounds.size,
+                                   windowSize: window.frame.size) {
+            window.setFrame(frame, display: true, animate: true)
+        } else {
+            window.setFrame(screen.visibleFrame, display: true)
+        }
+    }
+
+    private static func remoteScreen(in view: NSView?) -> RemoteScreenNSView? {
+        guard let view, !view.isHidden else { return nil }
+        if let remote = view as? RemoteScreenNSView { return remote }
+        for subview in view.subviews { if let remote = remoteScreen(in: subview) { return remote } }
+        return nil
     }
 }
 

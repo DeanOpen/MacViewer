@@ -700,3 +700,6 @@
 "Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Gửi Ctrl-Alt-Delete (⌃⌥⌘⌫)";
 "Open chat" = "Mở chat";
 "Drag to resize the chat" = "Kéo để đổi độ rộng khung chat";
+
+/* Personal: aspect fit */
+"Fit window to the remote screen" = "Ôm cửa sổ theo màn hình remote";

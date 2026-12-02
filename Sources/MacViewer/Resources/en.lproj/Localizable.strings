@@ -700,3 +700,6 @@
 "Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Send Ctrl-Alt-Delete (⌃⌥⌘⌫)";
 "Open chat" = "Open chat";
 "Drag to resize the chat" = "Drag to resize the chat";
+
+/* Personal: aspect fit */
+"Fit window to the remote screen" = "Fit window to the remote screen";

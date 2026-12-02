@@ -220,6 +220,10 @@ struct PersonalSessionToolbar: View {
             }
         }
         menu.separator()
+        menu.button("Fit window to the remote screen") {
+            callbacks.releaseInput()
+            if let window = NSApp.keyWindow { PersonalWindowFit.fill(window) }
+        }
         menu.button("Toggle Full Screen") { callbacks.releaseInput(); NSApp.keyWindow?.toggleFullScreen(nil) }
         if let detach = callbacks.openInNewWindow {
             menu.button("Open this computer in a new window") { callbacks.releaseInput(); detach() }

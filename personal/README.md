@@ -99,4 +99,4 @@ Luôn tắt, không có công tắc (`PersonalPrivacy`): không vẽ con trỏ c
 
 ## Thanh tiêu đề
 
-Nhấp đôi vùng trống trên thanh tiêu đề: cửa sổ lấp đầy `visibleFrame` của màn hình Mac hiện tại, đồng thời ảnh remote chuyển về Fit. Áp dụng cho cửa sổ chính, cửa sổ phiên tách riêng và cửa sổ màn hình riêng.
+Nhấp đôi thanh tab/thanh tiêu đề (hoặc **Xem › Ôm cửa sổ theo màn hình remote**): ảnh remote chuyển về Fit và cửa sổ bung lớn nhất có thể trong `visibleFrame` của màn hình Mac hiện tại **mà vẫn đúng tỉ lệ màn hình remote**, đặt giữa, nên không còn viền đen do tỉ lệ. Có thể hở một chút desktop Mac ở hai bên hoặc trên dưới. Chưa có ảnh remote thì cửa sổ lấp đầy `visibleFrame`. Áp dụng cho cửa sổ chính, cửa sổ phiên tách riêng và cửa sổ màn hình riêng.
