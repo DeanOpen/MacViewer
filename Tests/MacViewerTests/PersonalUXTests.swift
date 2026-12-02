@@ -882,3 +882,46 @@ struct PersonalAuditFixesTests {
         #expect(keys.contains("⌃⌥⌘⌫") && keys.contains("⌃⌥⌘L") && keys.contains("⌘L"))
     }
 }
+
+@MainActor
+struct PersonalStackedMonitorTests {
+    /// Two monitors one above the other: `topHeight` rows of one picture, then another.
+    private func stacked(width: Int = 1920, height: Int, topHeight: Int) throws -> CGImage {
+        var pixels = [UInt8](repeating: 255, count: width * height * 4)
+        for y in 0..<height {
+            let (r, g, b): (UInt8, UInt8, UInt8)
+            if y < topHeight { (r, g, b) = y >= topHeight - 40 ? (225, 228, 235) : (30, 60, 110) } // taskbar at its foot
+            else { (r, g, b) = (70, 50, 120) }
+            for x in 0..<width {
+                let i = (y * width + x) * 4
+                pixels[i] = r; pixels[i + 1] = g; pixels[i + 2] = b
+            }
+        }
+        let context = try #require(CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                             bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        return try #require(context.makeImage())
+    }
+
+    @Test func shorterMonitorOnTopIsFoundAtTheSharpEdge() throws {
+        let monitors = PersonalEstimatedMonitors.estimate(image: try stacked(height: 2280, topHeight: 1080))
+        #expect(monitors.map(\.top) == [0, 1080])
+        #expect(monitors.map(\.height) == [1080, 1200])
+        #expect(monitors.map(\.width) == [1920, 1920])
+    }
+
+    @Test func tallerMonitorOnTopIsFoundToo() throws {
+        let monitors = PersonalEstimatedMonitors.estimate(image: try stacked(height: 2280, topHeight: 1200))
+        #expect(monitors.map(\.height) == [1200, 1080])
+    }
+
+    @Test func twoEqualMonitorsSplitInHalf() throws {
+        let monitors = PersonalEstimatedMonitors.estimate(image: try stacked(height: 2160, topHeight: 1080))
+        #expect(monitors.map(\.height) == [1080, 1080])
+    }
+
+    @Test func aPortraitMonitorIsNotSplit() {
+        #expect(PersonalEstimatedMonitors.estimate(width: 1080, height: 1920).isEmpty)
+        #expect(PersonalEstimatedMonitors.estimate(width: 1920, height: 1200).isEmpty)
+    }
+}
