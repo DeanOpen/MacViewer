@@ -76,14 +76,14 @@ struct PersonalHome: View {
             HStack(spacing: metrics.size(10)) {
                 field(symbol: "number") {
                     TextField("Windows UltraViewer ID", text: idBinding)
-                        .font(metrics.font(17, weight: .medium, design: .monospaced))
+                        .font(metrics.font(17, weight: .semibold, design: .rounded)).digitsMonospaced()
                         .focusOnRequest($focus, equals: .partner)
                         .submitAction { focus = .password }
                 }
                 .frame(minWidth: metrics.size(220))
                 field(symbol: "key") {
                     SecureField("Password from Windows", text: passwordBinding)
-                        .font(metrics.font(15))
+                        .font(metrics.font(17, weight: .semibold, design: .rounded))
                         .focusOnRequest($focus, equals: .password)
                         .submitAction { if model.canConnect { sessions.connectFromForm() } }
                 }
