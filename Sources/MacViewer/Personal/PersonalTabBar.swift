@@ -69,7 +69,7 @@ private struct PersonalSessionTab: View {
                 .overlay(Circle().fill(statusColor).frame(width: 6, height: 6)
                     .overlay(Circle().strokeBorder(Palette.page, lineWidth: 1))
                     .offset(x: 2, y: 2), alignment: .bottomTrailing)
-            Text(name ?? session.remoteInfo?.displayName ?? SessionsModel.formattedID(session.normalizedTarget))
+            Text(name ?? session.remoteInfo?.displayName ?? PersonalCredentials.grouped(session.normalizedTarget))
                 .lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 0)
             Button(action: close) {

@@ -62,7 +62,7 @@ struct PersonalHome: View {
         .onReceive(NotificationCenter.default.publisher(for: Self.focusIDNotification)) { _ in focus = .partner }
         .appDialog(L("Rename computer"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }),
                    message: LF("Shown only on this Mac for %@. Leave empty to show the ID.",
-                               SessionsModel.formattedID(renaming ?? "")),
+                               PersonalCredentials.grouped(renaming ?? "")),
                    textField: (L("Name"), $nameDraft),
                    buttons: [DialogButton(title: L("Save")) { if let id = renaming { model.renamePartner(id, to: nameDraft) } },
                              .cancel()])
@@ -75,14 +75,14 @@ struct PersonalHome: View {
             Text("Connect to a computer").font(metrics.font(20, weight: .bold))
             HStack(spacing: metrics.size(10)) {
                 field(symbol: "number") {
-                    TextField("Windows UltraViewer ID", text: $model.partnerID)
+                    TextField("Windows UltraViewer ID", text: idBinding)
                         .font(metrics.font(17, weight: .medium, design: .monospaced))
                         .focusOnRequest($focus, equals: .partner)
                         .submitAction { focus = .password }
                 }
                 .frame(minWidth: metrics.size(220))
                 field(symbol: "key") {
-                    SecureField("Password from Windows", text: $model.password)
+                    SecureField("Password from Windows", text: passwordBinding)
                         .font(metrics.font(15))
                         .focusOnRequest($focus, equals: .password)
                         .submitAction { if model.canConnect { sessions.connectFromForm() } }
@@ -101,6 +101,33 @@ struct PersonalHome: View {
         .padding(metrics.size(20))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(PersonalPanel())
+    }
+
+    /// Shown in groups of three; only digits are kept. A pasted "ID … Pass …"
+    /// message fills both fields.
+    private var idBinding: Binding<String> {
+        Binding(get: { PersonalCredentials.grouped(model.partnerID) }, set: { value in
+            let parsed = PersonalCredentials.parse(value)
+            if let id = parsed.id, let password = parsed.password {
+                model.partnerID = id
+                model.password = password
+                focus = .password
+            } else {
+                model.partnerID = parsed.id ?? PersonalCredentials.cleanID(value)
+            }
+        })
+    }
+
+    private var passwordBinding: Binding<String> {
+        Binding(get: { model.password }, set: { value in
+            let parsed = PersonalCredentials.parse(value)
+            if let id = parsed.id, let password = parsed.password {
+                model.partnerID = id
+                model.password = password
+            } else {
+                model.password = PersonalCredentials.cleanPassword(value)
+            }
+        })
     }
 
     private func field<Content: View>(symbol: String, @ViewBuilder content: () -> Content) -> some View {
@@ -168,7 +195,7 @@ private struct PersonalComputerTile: View {
     @State private var password = ""
     @State private var hovering = false
 
-    private var formattedID: String { SessionsModel.formattedID(id) }
+    private var formattedID: String { PersonalCredentials.grouped(id) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.size(10)) {
@@ -246,7 +273,9 @@ private struct PersonalComputerTile: View {
     private func passwordForm(error: String?) -> some View {
         VStack(alignment: .leading, spacing: metrics.size(8)) {
             if let error { Text(L(error)).font(metrics.font(11)).foregroundColor(.red).fixedSize(horizontal: false, vertical: true) }
-            SecureField("Password from Windows", text: $password)
+            SecureField("Password from Windows", text: Binding(get: { password }, set: { value in
+                password = PersonalCredentials.parse(value).password ?? PersonalCredentials.cleanPassword(value)
+            }))
                 .textFieldStyle(.roundedBorder).font(metrics.font(13))
                 .submitAction(submit)
             HStack {

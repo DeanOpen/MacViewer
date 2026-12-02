@@ -736,3 +736,40 @@ struct PersonalChatTests {
         #expect(PersonalChatNotifier.badge(150) == "99+")
     }
 }
+
+struct PersonalCredentialCleanupTests {
+    @Test(arguments: [
+        ("ID: 127 292 215\nPass: 8a3k", "127292215", "8a3k"),
+        ("ID UltraViewer: 127-292-215 - Mật khẩu: 1234", "127292215", "1234"),
+        ("Mã: 127292215, mk: ab12", "127292215", "ab12"),
+        ("127 292 215 / 5678", "127292215", "5678"),
+        ("127292215\n5678", "127292215", "5678"),
+        ("Your ID 40363032 password 9x9x", "40363032", "9x9x"),
+        ("ID: 127 292 215", "127292215", nil),
+    ] as [(String, String, String?)])
+    func pastedMessagesSplitIntoIDAndPassword(text: String, id: String, password: String?) {
+        let parsed = PersonalCredentials.parse(text)
+        #expect(parsed.id == id)
+        #expect(parsed.password == password)
+    }
+
+    @Test func idKeepsOnlyDigits() {
+        #expect(PersonalCredentials.cleanID(" 127 292-215\u{200B} ") == "127292215")
+        #expect(PersonalCredentials.cleanID("12a3") == "123")
+        #expect(PersonalCredentials.cleanID("１２３") == "123", "full-width digits from IMEs")
+    }
+
+    @Test func passwordLosesInvisibleCharactersAndLabels() {
+        #expect(PersonalCredentials.cleanPassword(" 8a3k\u{00A0}\n") == "8a3k")
+        #expect(PersonalCredentials.cleanPassword("\u{FEFF}ab\u{200B}12") == "ab12")
+        #expect(PersonalCredentials.cleanPassword("Mật khẩu: 1234") == "1234")
+        #expect(PersonalCredentials.cleanPassword("Pass:x9") == "x9")
+        #expect(PersonalCredentials.cleanPassword("a b") == "ab")
+    }
+
+    @Test func groupedIDsReadLikeUltraViewer() {
+        #expect(PersonalCredentials.grouped("127292215") == "127 292 215")
+        #expect(PersonalCredentials.grouped("40363032") == "40 363 032")
+        #expect(PersonalCredentials.grouped("1234567890") == "1 234 567 890")
+    }
+}

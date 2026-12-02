@@ -158,7 +158,7 @@ final class PersonalChatNotifier {
         unread += new.count
         NSApp.dockTile.badgeLabel = Self.badge(unread)
         let name = sessions?.form.partnerName(model.normalizedTarget) ?? model.remoteInfo?.displayName
-            ?? SessionsModel.formattedID(model.normalizedTarget)
+            ?? PersonalCredentials.grouped(model.normalizedTarget)
         for message in new { notify(title: name, body: message.text) }
     }
 

@@ -59,7 +59,7 @@ final class PersonalSessionWindows: NSObject, NSWindowDelegate, ObservableObject
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = sessions.form.partnerName(model.normalizedTarget) ?? SessionsModel.formattedID(model.normalizedTarget)
+        window.title = sessions.form.partnerName(model.normalizedTarget) ?? PersonalCredentials.grouped(model.normalizedTarget)
         window.tabbingMode = .disallowed
         window.contentView = NSHostingView(rootView: makeContent(model))
         window.setFrame(Self.frame(for: screenPoint), display: false)

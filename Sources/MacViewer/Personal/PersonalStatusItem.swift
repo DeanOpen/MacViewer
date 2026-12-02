@@ -178,6 +178,6 @@ final class PersonalStatusItem: NSObject, NSMenuDelegate {
     }
 
     private func name(_ id: String, sessions: SessionsModel) -> String {
-        sessions.form.partnerName(id) ?? SessionsModel.formattedID(id)
+        sessions.form.partnerName(id) ?? PersonalCredentials.grouped(id)
     }
 }
