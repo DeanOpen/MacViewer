@@ -52,6 +52,15 @@ struct RemoteSessionToolbarCallbacks {
     var switchSides: (() -> Void)? = nil
     var swapCommandControl = true
     var setSwapCommandControl: ((Bool) -> Void)? = nil
+    // PERSONAL-HOOK: local windows for the current session's monitors.
+    var openMonitorWindows: (() -> Void)? = nil
+    var openMonitorWindow: ((Int) -> Void)? = nil // PERSONAL-HOOK: open one monitor explicitly.
+    var arrangeMonitorWindows: (() -> Void)? = nil // PERSONAL-HOOK: one-row toolbar.
+    var openInNewWindow: (() -> Void)? = nil // PERSONAL-HOOK: detach this tab.
+    var unreadChat = 0 // PERSONAL-HOOK: unread count in the Chat & Files menu title.
+    var monitorsEstimated = false // PERSONAL-HOOK: label guessed monitors.
+    var openMonitorWindowCount = 0 // PERSONAL-HOOK: Split becomes Merge while monitor windows are open.
+    var closeMonitorWindows: (() -> Void)? = nil // PERSONAL-HOOK: back to one window.
 }
 
 @MainActor
@@ -81,6 +90,13 @@ struct RemoteSessionToolbar: View {
             group {
                 actionsMenu
                 monitorMenu
+                // PERSONAL-HOOK: keep the multi-display action visible.
+                if callbacks.monitors.count > 1, let open = callbacks.openMonitorWindows {
+                    Button(action: open) { Image(systemName: "rectangle.on.rectangle").toolbarIcon() }
+                        .help("Open monitors in separate windows")
+                        .accessibilityLabel("Open monitors in separate windows")
+                        .disabled(!isConnected)
+                }
             }
             group {
                 fitToggle
@@ -397,14 +413,15 @@ struct RemoteScreenViewport: View {
     let onSessionDigit: ((Int) -> Void)?
     let onInput: (RemoteInput) -> Void
     @Environment(\.displayScale) private var backingScale
+    @AppStorage(PersonalDisplayScale.pointSizedKey) private var pointSized = true // PERSONAL-HOOK: true Actual size.
 
     var body: some View {
         GeometryReader { geometry in
             if displayScale == .fit {
                 screen.frame(width: geometry.size.width, height: geometry.size.height)
             } else {
-                let size = CGSize(width: imageSize.width / max(1, backingScale),
-                                  height: imageSize.height / max(1, backingScale))
+                // PERSONAL-HOOK: Actual size vs Native pixels.
+                let size = PersonalDisplayScale.viewportSize(imageSize: imageSize, backingScale: backingScale, pointSized: pointSized)
                 ScrollView([.horizontal, .vertical]) {
                     screen.frame(width: size.width, height: size.height)
                         .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)
