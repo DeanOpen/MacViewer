@@ -600,7 +600,7 @@
 "The UltraViewer service address could not be resolved. Check the connection and try again." = "Không phân giải được địa chỉ dịch vụ UltraViewer. Kiểm tra kết nối rồi thử lại.";
 "UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer yêu cầu kiểm tra bảo mật. Hãy hoàn tất để tiếp tục.";
 "Security check" = "Kiểm tra bảo mật";
-"UltraViewer wants to confirm that a person is using this Mac. This can happen after many connections in a short time. Complete the check below and MacViewer continues on its own." = "UltraViewer muốn xác nhận có người đang dùng máy Mac này. Điều này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Hãy hoàn tất bước kiểm tra bên dưới, MacViewer sẽ tự tiếp tục.";
+"UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment." = "UltraViewer chạy một bước kiểm tra bảo mật nhanh cho máy Mac này. Điều này có thể xảy ra sau nhiều lần kết nối trong thời gian ngắn. Bước này sẽ tự hoàn tất — chỉ cần giữ cửa sổ này mở trong giây lát.";
 "The security check page could not be opened." = "Không mở được trang kiểm tra bảo mật.";
 "The security check page could not be opened. Check the internet connection and try again." = "Không mở được trang kiểm tra bảo mật. Kiểm tra kết nối Internet rồi thử lại.";
 "Try again" = "Thử lại";

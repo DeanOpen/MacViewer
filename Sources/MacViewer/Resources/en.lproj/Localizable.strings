@@ -600,7 +600,7 @@
 "The UltraViewer service address could not be resolved. Check the connection and try again." = "The UltraViewer service address could not be resolved. Check the connection and try again.";
 "UltraViewer is asking for a security check. Complete it to continue." = "UltraViewer is asking for a security check. Complete it to continue.";
 "Security check" = "Security check";
-"UltraViewer wants to confirm that a person is using this Mac. This can happen after many connections in a short time. Complete the check below and MacViewer continues on its own." = "UltraViewer wants to confirm that a person is using this Mac. This can happen after many connections in a short time. Complete the check below and MacViewer continues on its own.";
+"UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment." = "UltraViewer runs a quick security check for this Mac. This can happen after many connections in a short time. It completes on its own — just keep this window open for a moment.";
 "The security check page could not be opened." = "The security check page could not be opened.";
 "The security check page could not be opened. Check the internet connection and try again." = "The security check page could not be opened. Check the internet connection and try again.";
 "Try again" = "Try again";
