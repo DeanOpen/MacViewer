@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import OSLog
 import ImageIO
+import CSTBImage
 
 /// A completed software-rendered frame. The BGR24 compatibility view is top-down
 /// and tightly packed. Renderer frames retain native BGRA pixels for display.
@@ -344,22 +345,17 @@ public final class ModernScreenRenderer {
         try limits.checkAtlasGeometry(width: imageWidth, height: imageHeight)
         let pixelCount = try Self.product(imageWidth, imageHeight)
         let byteCount = try Self.product(pixelCount, 4)
-        guard let image = CGImageSourceCreateImageAtIndex(source, 0,
-                [kCGImageSourceShouldCache: false] as CFDictionary),
-              image.width == imageWidth, image.height == imageHeight else {
-            throw ModernScreenMessageError.invalidJPEG
-        }
+        // Decode on the CPU. ImageIO's hardware JPEG path hands these narrow,
+        // very tall atlases to AppleM2ScalerCSCDriver, which kernel-panics
+        // ("Failed to allocate tile array") on some Apple silicon Macs.
         var rgba = Data(count: byteCount)
-        let success = rgba.withUnsafeMutableBytes { bytes in
-            guard let context = CGContext(data: bytes.baseAddress, width: imageWidth, height: imageHeight,
-                                          bitsPerComponent: 8, bytesPerRow: imageWidth * 4,
-                                          space: CGColorSpaceCreateDeviceRGB(),
-                                          bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue
-                                            | CGImageAlphaInfo.premultipliedFirst.rawValue) else { return false }
-            context.setBlendMode(.copy)
-            context.interpolationQuality = .none
-            context.draw(image, in: CGRect(x: 0, y: 0, width: imageWidth, height: imageHeight))
-            return true
+        let success = jpeg.withUnsafeBytes { input in
+            rgba.withUnsafeMutableBytes { output in
+                guard let src = input.bindMemory(to: UInt8.self).baseAddress,
+                      let dst = output.bindMemory(to: UInt8.self).baseAddress else { return false }
+                return macviewer_decode_jpeg_bgra(src, input.count, Int32(imageWidth),
+                                                  Int32(imageHeight), dst) == 1
+            }
         }
         guard success else { throw ModernScreenMessageError.unsupportedJPEG }
         return AuxiliaryAtlas(width: imageWidth, height: imageHeight, pixels: rgba)

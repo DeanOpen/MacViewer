@@ -21,6 +21,13 @@ and WebRTC BSD license are preserved in `ThirdParty/g722/LICENSE` and
 folder. `ThirdParty/g722/provenance.json` records the upstream source URLs and
 digests. `MacViewerG722.c` is the local allocation-checked wrapper.
 
+Screen atlas JPEG decoding uses [stb_image](https://github.com/nothings/stb)
+v2.34 by Sean Barrett, under its public-domain / MIT dual license, compiled with
+only the JPEG decoder enabled. The header is unmodified; its license is kept in
+`ThirdParty/stb/LICENSE` and copied into the app’s `Licenses/stb_image/` folder.
+`ThirdParty/stb/provenance.json` records the source URL and digest.
+`MacViewerSTB.c` is the local wrapper that converts the output to BGRA.
+
 The supplied Windows UltraViewer executable and library files remain separate
 analysis inputs and are not bundled into the native application.
 
