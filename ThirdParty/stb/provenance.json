@@ -1,0 +1,1 @@
+{"project":"nothings/stb","file":"stb_image.h","version":"2.34","source":"https://raw.githubusercontent.com/nothings/stb/master/stb_image.h","sha256":"dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020","license":"public domain / MIT (see file footer)","purpose":"CPU-only JPEG decode of screen atlas to avoid AppleM2ScalerCSCDriver kernel panic"}
