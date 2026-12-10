@@ -263,7 +263,8 @@ struct ConnectionModelTests {
         model.disconnect()
     }
 
-    @Test("Failed authentication preserves the saved PIN; successful authentication replaces it and autofills formatted IDs")
+    @Test("Failed authentication preserves the saved PIN; successful authentication replaces it and autofills formatted IDs",
+          .enabled(if: PersonalPrivacy.savesPasswords)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func credentialAuthenticationAndAutofill() async throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -303,7 +304,8 @@ struct ConnectionModelTests {
         #expect(credentials.values.isEmpty)
     }
 
-    @Test("A stale authenticated event cannot save a previous attempt's password")
+    @Test("A stale authenticated event cannot save a previous attempt's password",
+          .enabled(if: PersonalPrivacy.savesPasswords)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func staleCredentialGeneration() async throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -381,7 +383,8 @@ struct ConnectionModelTests {
         model.disconnect()
     }
 
-    @Test("Selected monitor crops frames and translates input and cursor from a negative virtual origin")
+    @Test("Selected monitor crops frames and translates input and cursor from a negative virtual origin",
+          .enabled(if: PersonalPrivacy.showsRemoteCursor)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func monitorInputAndCursorCoordinates() async throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }
@@ -667,7 +670,8 @@ struct ConnectionModelTests {
         model.disconnect()
     }
 
-    @Test("Remote cursor visibility defaults on and persists across model instances")
+    @Test("Remote cursor visibility defaults on and persists across model instances",
+          .enabled(if: PersonalPrivacy.showsRemoteCursor)) // PERSONAL-HOOK: disabled by the owner's fixed choice
     func cursorVisibilityPersists() throws {
         let defaults = try isolatedDefaults()
         defer { defaults.removePersistentDomain(forName: defaultsSuite(defaults)) }

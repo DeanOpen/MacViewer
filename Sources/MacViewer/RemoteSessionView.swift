@@ -17,11 +17,13 @@ struct RemoteSessionView: View {
     @AppStorage(RemoteSessionCommands.toolbarKey) private var showSessionToolbar = true
     @AppStorage(RemoteSessionCommands.chatSidebarKey) private var showChatSidebar = false
     @State private var remoteImageQuality: RemoteImageQuality = .automatic
+    @AppStorage(PersonalChatLayout.widthKey) private var chatWidth = 300.0 // PERSONAL-HOOK: resizable chat.
     @State private var readMessages = 0
     @State private var remoteWallpaperVisible = true
     @State private var confirmSideSwitch = false
     @State private var isSwitchingSides = false
     @Environment(\.locale) private var appLocale
+    @Environment(\.personalMetrics) private var personalMetrics // PERSONAL-HOOK
 
     var body: some View {
         let _ = appLocale
@@ -46,6 +48,7 @@ struct RemoteSessionView: View {
         model.releaseRemoteInput()
         showChatSidebar.toggle()
         if showChatSidebar { readMessages = model.tools.messages.count }
+        if showChatSidebar { PersonalChatFocus.focusComposer(model.tools) } // PERSONAL-HOOK: type right away.
     }
 
     /// Chat docked beside the remote screen; collapse it with the chevron.
@@ -53,7 +56,7 @@ struct RemoteSessionView: View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "bubble.left.and.bubble.right").foregroundColor(.secondary)
-                Text("Chat").font(.system(size: 12, weight: .semibold))
+                Text("Chat").font(personalMetrics.font(13, weight: .semibold)) // PERSONAL-HOOK
                 Spacer()
                 Button(action: toggleChatSidebar) { Image(systemName: "chevron.right") }
                     .buttonStyle(.borderless).help("Hide chat")
@@ -101,8 +104,8 @@ struct RemoteSessionView: View {
 
     private var remoteSession: some View {
         VStack(spacing: 0) {
-            if showSessionToolbar {
-            RemoteSessionToolbar(
+            // PERSONAL-HOOK: essential controls are always visible and named.
+            PersonalSessionToolbar(
                 peerName: model.partnerName(model.partnerID) ?? model.remoteInfo?.displayName ?? model.partnerID,
                 isConnected: model.phase == .connected,
                 allowsControl: model.remoteInfo?.allowsRemoteInput == true,
@@ -131,11 +134,21 @@ struct RemoteSessionView: View {
                                  setComputerAudioEnabled: model.setComputerAudioEnabled,
                                  showRemoteCursor: model.showRemoteCursor,
                                  setShowRemoteCursor: model.setShowRemoteCursor,
+                                 switchSides: { confirmSideSwitch = true },
                                  swapCommandControl: model.swapCommandControl,
-                                 setSwapCommandControl: model.setSwapCommandControl))
-            .equatable()
+                                 setSwapCommandControl: model.setSwapCommandControl,
+                                 // PERSONAL-HOOK: one fit window per remote monitor.
+                                 openMonitorWindows: model.monitorWindows.openAll,
+                                 openMonitorWindow: model.monitorWindows.openMonitor,
+                                 arrangeMonitorWindows: model.monitorWindows.arrange,
+                                 openInNewWindow: PersonalSessionWindows.shared.isDetached(model) ? nil
+                                     : { PersonalSessionWindows.shared.detach(model, at: nil) },
+                                 unreadChat: showChatSidebar ? 0 : unreadMessages,
+                                 monitorsEstimated: model.monitorsAreEstimated,
+                                 openMonitorWindowCount: model.monitorWindows.openCount,
+                                 closeMonitorWindows: model.monitorWindows.closeAll))
+            .equatable() // PERSONAL-HOOK: keep open menus while frames arrive.
             Divider()
-            }
             // Once the session has ended, the card in the middle shows the reason.
             if let error = model.errorMessage, model.isSessionActive { errorLabel(error).padding(16) }
             if let notice = model.monitorNotice { sessionNoticeLabel(notice, symbol: "display").padding(.horizontal, 16).padding(.vertical, 8) }
@@ -147,21 +160,29 @@ struct RemoteSessionView: View {
                                              smoothScaling: smoothScreen, scrollSensitivity: scrollSensitivity,
                                              inputEnabled: model.controlEnabled,
                                              onSessionDigit: selectMonitorFromDigit, onInput: model.send)
+                            // PERSONAL-HOOK: drop files on the remote screen to send them.
+                            .modifier(PersonalRemoteDropTarget(tools: model.tools,
+                                peerName: model.partnerName(model.partnerID) ?? model.remoteInfo?.displayName ?? model.partnerID))
                     } else {
-                        SessionProgressView(phase: model.phase, status: model.status, error: model.errorMessage,
-                                            cancel: close,
-                                            back: close)
+                        // PERSONAL-HOOK: Retry with a new password right on the failure card.
+                        PersonalSessionProgressView(model: model, close: close)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(Group { if !showSessionToolbar { toolbarEdgeTab } }, alignment: .top)
                 .overlay(Group { if !showChatSidebar { chatEdgeTab } }, alignment: .trailing)
+                // PERSONAL-HOOK: preview of a new message while chat is closed.
+                .overlay(PersonalChatPreviewBubble(tools: model.tools, chatOpen: showChatSidebar, open: toggleChatSidebar)
+                    .padding(.trailing, 44).padding(.top, 12), alignment: .topTrailing)
                 if showChatSidebar {
-                    Divider()
-                    chatSidebar.frame(width: 300).transition(.move(edge: .trailing))
+                    Divider().overlay(PersonalChatResizeHandle(width: $chatWidth)) // PERSONAL-HOOK: resizable chat.
+                    chatSidebar.frame(width: PersonalChatLayout.clampedWidth(CGFloat(chatWidth))).transition(.move(edge: .trailing))
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: showChatSidebar)
+            // PERSONAL-HOOK: an incoming file opens chat so it can be saved.
+            .onChange(of: model.tools.transfers.values.filter { $0.state == .offered }.count) { offers in
+                if offers > 0, !showChatSidebar { model.releaseRemoteInput(); showChatSidebar = true }
+            }
             .onChange(of: showChatSidebar) { shown in
                 if shown { readMessages = model.tools.messages.count }
             }
@@ -169,17 +190,13 @@ struct RemoteSessionView: View {
                 if showChatSidebar || count < readMessages { readMessages = count }
             }
             HStack(spacing: 12) {
-                if !showSessionToolbar {
-                    Button { showSessionToolbar = true } label: { Label("Show toolbar", systemImage: "chevron.down") }
-                        .buttonStyle(.borderless)
-                }
                 Circle().fill(model.phase == .connected ? .green : .orange).frame(width: 7, height: 7)
                 Text(L(model.status)).lineLimit(1)
                 Spacer()
                 if agents.isActing || agents.isStoppedForSession { agentBadge }
                 PingBadge(milliseconds: model.pingMilliseconds)
-                if let size = model.remoteScreenSize { Text("\(Int(size.width)) × \(Int(size.height))").digitsMonospaced() }
-            }.font(.caption).foregroundColor(.secondary).padding(.horizontal, 10).padding(.vertical, 5).barBackground()
+                if let size = model.remoteScreenSize { Text(PersonalFormat.size(size)).digitsMonospaced() } // PERSONAL-HOOK
+            }.font(personalMetrics.font(11)) // PERSONAL-HOOK: footer follows Interface size..foregroundColor(.secondary).padding(.horizontal, 10).padding(.vertical, 5).barBackground()
         }
     }
 

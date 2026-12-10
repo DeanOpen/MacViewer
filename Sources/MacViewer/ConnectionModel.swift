@@ -77,6 +77,8 @@ final class ConnectionModel: ObservableObject {
             let size = displayedFrame.map { CGSize(width: $0.image.width, height: $0.image.height) }
             if displayedSize != size { displayedSize = size }
             screenFeed.show(displayedFrame?.image)
+            // PERSONAL-HOOK: independent monitor windows share this decoded desktop.
+            monitorWindows.refreshFrames()
         }
     }
     /// Pixel size of the whole remote desktop, or nil before the first frame.
@@ -84,6 +86,12 @@ final class ConnectionModel: ObservableObject {
     /// Pixel size of the shown monitor, or nil while no image is shown.
     @Published private(set) var displayedSize: CGSize?
     let screenFeed = RemoteScreenFeed()
+    // PERSONAL-HOOK: presentation only; no extra relay or decoder.
+    lazy var monitorWindows = PersonalMonitorWindows(model: self)
+    // PERSONAL-HOOK: typed wrong-password signal for one-click reconnect.
+    @Published private(set) var lastFailureIsWrongPassword = false
+    // PERSONAL-HOOK: monitors guessed from the desktop size when the host sends none.
+    @Published private(set) var monitorsAreEstimated = false
     @Published private(set) var selectedMonitor = 0
     /// Explains a selected monitor that cannot be cropped from the received
     /// desktop image. The whole desktop is shown (and input is not offset), so
@@ -140,10 +148,10 @@ final class ConnectionModel: ObservableObject {
         self.inputBufferCapacity = inputBufferCapacity
         defaults.register(defaults: [Self.rememberPartnersKey: true, Self.rememberPasswordKey: true,
                                       Self.showRemoteCursorKey: true])
-        rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey)
-        showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey)
+        rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
+        showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
-            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(10))
+            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
         partnerNames = defaults.dictionary(forKey: Self.partnerNamesKey) as? [String: String] ?? [:]
         self.audioPlayer.onPlaybackError = { [weak self] error in self?.audioPlaybackFailed(error) }
@@ -164,11 +172,15 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setRememberPassword(_ enabled: Bool) {
+        let enabled = enabled && PersonalPrivacy.savesPasswords // PERSONAL-HOOK: never save passwords.
         rememberPassword = enabled
         defaults.set(enabled, forKey: Self.rememberPasswordKey)
         credentialMessage = nil
         if enabled, !isSessionActive, password.isEmpty { fillSavedPassword() }
     }
+
+    // PERSONAL-HOOK: forget one computer's saved password from a Home tile.
+    func forgetSavedPassword(forID identifier: String) { try? credentials.remove(forID: Self.normalizeID(identifier)) }
 
     func forgetSavedPasswords() {
         pendingCredential = nil
@@ -218,6 +230,8 @@ final class ConnectionModel: ObservableObject {
         restoreControlAfterRefresh = false
         phase = .connecting
         status = "Connecting to \(identifier)…"
+        lastFailureIsWrongPassword = false // PERSONAL-HOOK: typed wrong-password signal.
+        monitorsAreEstimated = false // PERSONAL-HOOK: estimated monitors.
         let activeGeneration = UUID()
         generation = activeGeneration
         pendingCredential = (identifier, suppliedPassword)
@@ -300,6 +314,7 @@ final class ConnectionModel: ObservableObject {
             guard inputBuffer?.isFinished == false else { return }
         } else { enqueueInput(.releaseAll) }
         controlEnabled = enabled
+        if enabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
     }
 
     func send(_ input: RemoteInput) {
@@ -315,7 +330,13 @@ final class ConnectionModel: ObservableObject {
             default: translated = input
             }
         } else { translated = input }
-        enqueueInput(swapCommandControl ? translated.sendingCommandAsControl() : translated)
+        sendCanvasInput(translated)
+    }
+
+    // PERSONAL-HOOK: detached monitors already translate into canvas pixels.
+    func sendCanvasInput(_ input: RemoteInput) {
+        guard phase == .connected, controlEnabled else { return }
+        enqueueInput(swapCommandControl ? input.sendingCommandAsControl() : input)
     }
 
     func setSwapCommandControl(_ enabled: Bool) {
@@ -380,6 +401,7 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setShowRemoteCursor(_ enabled: Bool) {
+        let enabled = enabled && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK: remote cursor always off.
         showRemoteCursor = enabled
         defaults.set(enabled, forKey: Self.showRemoteCursorKey)
         updateRemoteCursor()
@@ -458,6 +480,7 @@ final class ConnectionModel: ObservableObject {
     }
 
     func setWallpaperVisible(_ visible: Bool) {
+        let visible = visible && PersonalPrivacy.showsRemoteWallpaper // PERSONAL-HOOK: remote wallpaper always off.
         sendCommands([RemoteControlCommands.wallpaper(visible: visible)], requiresControl: true)
     }
 
@@ -518,6 +541,8 @@ final class ConnectionModel: ObservableObject {
     }
 
     private func updateRemoteCursor() {
+        // PERSONAL-HOOK: each monitor projects the original cursor independently.
+        monitorWindows.refreshCursor(cursorPresenter.snapshot)
         guard showRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
             remoteCursor = nil
             return
@@ -561,7 +586,7 @@ final class ConnectionModel: ObservableObject {
     /// Re-reads history and nicknames that another session's model changed.
     func reloadHistory() {
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
-            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(10))
+            ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
         partnerNames = defaults.dictionary(forKey: Self.partnerNamesKey) as? [String: String] ?? [:]
     }
@@ -606,6 +631,7 @@ final class ConnectionModel: ObservableObject {
             startInput()
             // Start in control when the partner allows it; View only stays one click away.
             if info.allowsRemoteInput { controlEnabled = true }
+            if controlEnabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
             sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor)], requiresControl: false)
             let token = generation
             tools.activate(sendChat: { [weak self] text in
@@ -633,9 +659,17 @@ final class ConnectionModel: ObservableObject {
         case let .frame(newFrame):
             guard phase == .connected else { return }
             frame = newFrame
+            // PERSONAL-HOOK: estimate monitors when the host sends no monitor list.
+            if let info = remoteInfo, let estimate = PersonalEstimatedMonitors.update(
+                info, image: newFrame.image, wasEstimated: monitorsAreEstimated) {
+                remoteInfo = estimate.info
+                monitorsAreEstimated = estimate.isEstimated
+                selectedMonitor = savedMonitorSelection(for: estimate.info)
+            }
             updateDisplayedFrame()
         case let .screenGeometryChanged(info):
             guard phase == .connected else { return }
+            if !info.monitors.isEmpty { monitorsAreEstimated = false } // PERSONAL-HOOK: the host's list wins.
             let previous = remoteInfo
             var merged = info
             // A re-init that omits part 8 (monitor metadata) is not evidence that
@@ -725,7 +759,7 @@ final class ConnectionModel: ObservableObject {
         guard defaults.bool(forKey: Self.rememberPartnersKey) else { return }
         recentPartners.removeAll { $0 == identifier }
         recentPartners.insert(identifier, at: 0)
-        recentPartners = Array(recentPartners.prefix(10))
+        recentPartners = Array(recentPartners.prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK: keep 30
         defaults.set(recentPartners, forKey: Self.recentPartnersKey)
     }
 
@@ -743,6 +777,8 @@ final class ConnectionModel: ObservableObject {
         phase = .disconnected
         status = hadConnected ? "The remote session ended with an error." : "The connection could not be established."
         errorMessage = connectionErrorText(error)
+        // PERSONAL-HOOK: typed wrong-password signal.
+        if case UltraViewerRelaySession.Failure.wrongPassword = error { lastFailureIsWrongPassword = true }
         frame = nil
         displayedFrame = nil; selectedMonitor = 0
         monitorNotice = nil

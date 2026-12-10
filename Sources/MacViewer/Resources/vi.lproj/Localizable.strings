@@ -605,3 +605,136 @@
 "The security check page could not be opened. Check the internet connection and try again." = "Không mở được trang kiểm tra bảo mật. Kiểm tra kết nối Internet rồi thử lại.";
 "Try again" = "Thử lại";
 "Reload" = "Tải lại";
+
+/* PERSONAL-HOOK: independent monitor windows. */
+"Open monitors in separate windows" = "Mở từng màn hình trong cửa sổ riêng";
+"Arrange monitor windows" = "Sắp xếp cửa sổ màn hình";
+"This monitor is unavailable. Waiting for its desktop image." = "Màn hình này chưa sẵn sàng. Đang chờ ảnh màn hình.";
+"This personal build must be updated from source to preserve your monitor windows." = "Bản cá nhân cần cập nhật từ mã nguồn để giữ tính năng cửa sổ màn hình riêng.";
+
+/* PERSONAL-HOOK: explicit remote controls. */
+"Remote tools" = "Công cụ điều khiển từ xa";
+"Connect to enable remote tools" = "Kết nối để sử dụng công cụ";
+"Remote monitors" = "Màn hình từ xa";
+"Keyboard & mouse" = "Bàn phím và chuột";
+"Sharing & audio" = "Chia sẻ và âm thanh";
+"Capture & recording" = "Chụp và quay";
+"Remote actions" = "Lệnh máy từ xa";
+"Send files…" = "Gửi tệp…";
+"Custom image quality" = "Chất lượng ảnh tùy chỉnh";
+"Remote tools stay visible. Connect to a computer to use them." = "Các công cụ luôn hiển thị. Kết nối đến máy tính để sử dụng.";
+"The other computer has not allowed keyboard and mouse control." = "Máy từ xa chưa cho phép điều khiển bàn phím và chuột.";
+"The remote computer has not provided a monitor list. Separate monitor views require that information." = "Máy từ xa chưa gửi danh sách màn hình. Cần thông tin này để xem riêng từng màn hình.";
+"Connect to see the remote monitors. Each can open in its own fit window." = "Kết nối để xem danh sách màn hình từ xa. Mỗi màn hình có thể mở trong cửa sổ riêng, hiển thị đầy đủ.";
+"Open monitor %ld in a fit window" = "Mở màn hình %ld riêng, vừa cửa sổ";
+"More options" = "Tùy chọn khác";
+"After connecting, choose a remote monitor or open each monitor in its own fit window." = "Sau khi kết nối, chọn màn hình từ xa hoặc mở từng màn hình trong cửa sổ riêng, hiển thị đầy đủ.";
+
+/* Personal: Interface size */
+"Appearance" = "Giao diện";
+"Interface size" = "Cỡ giao diện";
+"Small" = "Nhỏ";
+"Medium" = "Vừa";
+"Large" = "Lớn";
+"Extra large" = "Rất lớn";
+"Scales Home, tabs and the session toolbar. Useful on large or distant screens." = "Phóng to trang chính, thanh tab và thanh công cụ phiên. Hữu ích trên màn hình lớn hoặc khi ngồi xa.";
+"Show MacViewer in the menu bar" = "Hiện MacViewer trên thanh menu";
+"Connect to recent computers from the menu bar. Closing the window keeps sessions running." = "Kết nối máy gần đây ngay từ thanh menu. Đóng cửa sổ vẫn giữ các phiên đang chạy.";
+"Actual size" = "Kích thước thật";
+"Native pixels" = "Điểm ảnh gốc";
+
+/* Personal: one-row toolbar */
+"Chat & Files" = "Chat & Tệp";
+"View" = "Xem";
+"Monitors" = "Màn hình";
+"Split" = "Tách";
+"Open every remote monitor in its own window, fitted" = "Mở từng màn hình từ xa trong cửa sổ riêng, vừa cửa sổ";
+"All" = "Tất cả";
+"Open monitor %ld in its own window" = "Mở màn hình %ld trong cửa sổ riêng";
+"Open this computer in a new window" = "Mở máy này trong cửa sổ mới";
+"Stop connecting and close this tab" = "Dừng kết nối và đóng tab này";
+"Selected" = "Đã chọn";
+
+/* Personal: Home */
+"Connect to Another Computer…" = "Kết nối máy khác…";
+"My computers" = "Máy tính của tôi";
+"Click to connect. Right-click to rename, change the password or remove." = "Bấm để kết nối. Nhấp phải để đổi tên, đổi mật khẩu hoặc xóa.";
+"Computers you connect to appear here. Next time, one click reconnects." = "Các máy bạn đã kết nối sẽ hiện ở đây. Lần sau chỉ cần bấm một lần.";
+"Connect with a different password…" = "Kết nối bằng mật khẩu khác…";
+"Forget saved password" = "Quên mật khẩu đã lưu";
+"Open — click to show" = "Đang mở — bấm để xem";
+"Connecting…" = "Đang kết nối…";
+"Password needed" = "Cần mật khẩu";
+"Remember" = "Ghi nhớ";
+
+/* Personal: menu bar */
+"Quit MacViewer?" = "Thoát MacViewer?";
+"Quitting disconnects %ld open sessions." = "Thoát sẽ ngắt %ld phiên đang mở.";
+"Quit" = "Thoát";
+"Open MacViewer" = "Mở MacViewer";
+"Quit MacViewer" = "Thoát MacViewer";
+
+/* Personal: detachable tabs */
+"Open in New Window" = "Mở trong cửa sổ mới";
+"Bring Back to Main Window" = "Đưa về cửa sổ chính";
+"Open in its own window. Click to bring that window forward." = "Đang mở trong cửa sổ riêng. Bấm để đưa cửa sổ đó lên trước.";
+
+/* Personal: estimated monitors */
+"Monitors (estimated)" = "Màn hình (ước tính)";
+"This computer did not report its monitors. MacViewer splits the desktop into equal parts." = "Máy này không gửi danh sách màn hình. MacViewer chia màn hình desktop thành các phần bằng nhau.";
+
+/* Personal: merge monitor windows */
+"Merge" = "Gộp lại";
+"Close the monitor windows and view this computer in one window again" = "Đóng các cửa sổ màn hình và xem máy này lại trong một cửa sổ";
+"Close monitor windows" = "Đóng các cửa sổ màn hình";
+
+/* Personal: session tools */
+"Lock" = "Khóa";
+"Ctrl-Alt-Del" = "Ctrl-Alt-Del";
+"Turn on Control to use this." = "Bật điều khiển để dùng.";
+"Connect to a computer to use this." = "Kết nối tới máy tính để dùng.";
+"%ld files to accept" = "%ld tệp chờ nhận";
+"%ld files" = "%ld tệp";
+"Show file transfers in chat" = "Xem tệp đang truyền trong chat";
+"Lock the remote screen (⌃⌥⌘L)" = "Khóa màn hình máy từ xa (⌃⌥⌘L)";
+"Send Ctrl-Alt-Delete (⌃⌥⌘⌫)" = "Gửi Ctrl-Alt-Delete (⌃⌥⌘⌫)";
+"Open chat" = "Mở chat";
+"Drag to resize the chat" = "Kéo để đổi độ rộng khung chat";
+
+/* Personal: aspect fit */
+"Fit window to the remote screen" = "Ôm cửa sổ theo màn hình remote";
+
+/* Personal: chat */
+"Send this message" = "Gửi tin này";
+"Quick replies" = "Câu trả lời nhanh";
+"One message per line. They appear as buttons above the chat box and send with one click." = "Mỗi dòng một câu. Chúng hiện thành nút phía trên ô chat, bấm một lần là gửi.";
+
+/* Personal: richer Home */
+"Search name or ID" = "Tìm theo tên hoặc ID";
+"Clear the list of computers?" = "Xóa danh sách máy tính?";
+"Names and last connection details on this Mac are removed. Computers can be added again by connecting." = "Tên và thông tin kết nối gần nhất trên máy Mac này sẽ bị xóa. Máy sẽ được thêm lại khi bạn kết nối.";
+"Paused" = "Đang tạm dừng";
+"Details" = "Chi tiết";
+"Last connected %@" = "Lần cuối: %@";
+"Today %@" = "Hôm nay %@";
+"Yesterday %@" = "Hôm qua %@";
+"%ld monitors" = "%ld màn hình";
+"Click a computer and type its password. Right-click to rename or remove." = "Bấm vào máy rồi nhập mật khẩu. Nhấp phải để đổi tên hoặc xóa.";
+
+/* Personal: audit fixes */
+"Disconnect from %@?" = "Ngắt kết nối khỏi %@?";
+"Reconnecting needs the password from the Windows computer again." = "Kết nối lại sẽ cần nhập lại mật khẩu từ máy Windows.";
+"Arrange" = "Sắp xếp";
+"Keyboard Shortcuts" = "Phím tắt";
+"Keyboard Shortcuts…" = "Phím tắt…";
+"⌃⌥⌘ shortcuts always stay on this Mac, even while keys go to the other computer." = "Phím tắt ⌃⌥⌘ luôn ở lại trên Mac này, kể cả khi phím đang được gửi sang máy kia.";
+"Tabs and windows" = "Tab và cửa sổ";
+"Remote computer" = "Máy từ xa";
+"Monitors and view" = "Màn hình và hiển thị";
+"Monitor 1–9" = "Màn hình 1–9";
+"Back to the remote screen from chat" = "Từ chat quay về màn hình remote";
+"New line in a message" = "Xuống dòng trong tin nhắn";
+"Delete old saved passwords" = "Xóa mật khẩu cũ đã lưu";
+"MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer không còn lưu mật khẩu. Nút này xóa các mật khẩu còn sót trong Keychain từ phiên bản trước.";
+"The remote cursor and wallpaper are always off in this build." = "Bản này luôn tắt con trỏ và hình nền của máy từ xa.";
+"%ld unread messages" = "%ld tin chưa đọc";
