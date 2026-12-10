@@ -212,6 +212,9 @@ jobs:
 
   linux-release:
     name: Build & publish LinuxViewer
+    # Publish after the Mac release: if no macOS runner is handed out, the
+    # release must not appear as "latest" without MacViewer.dmg.
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
