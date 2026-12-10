@@ -270,7 +270,7 @@ private struct PersonalMonitorView: View {
 
     private func remoteAction(_ title: String, symbol: String, _ action: @escaping () -> Void) -> some View {
         Button { model.releaseRemoteInput(); action() } label: {
-            Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
+            Label(L(title), systemImage: symbol).labelStyle(TitleAndIconLabelStyle())
         }
         .disabled(actionReason != nil)
         .help(actionReason ?? L(title))

@@ -610,7 +610,6 @@
 "Open monitors in separate windows" = "Mở từng màn hình trong cửa sổ riêng";
 "Arrange monitor windows" = "Sắp xếp cửa sổ màn hình";
 "This monitor is unavailable. Waiting for its desktop image." = "Màn hình này chưa sẵn sàng. Đang chờ ảnh màn hình.";
-"This personal build must be updated from source to preserve your monitor windows." = "Bản cá nhân cần cập nhật từ mã nguồn để giữ tính năng cửa sổ màn hình riêng.";
 
 /* PERSONAL-HOOK: explicit remote controls. */
 "Remote tools" = "Công cụ điều khiển từ xa";

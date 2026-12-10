@@ -311,3 +311,10 @@ private struct AppDialogModifier: ViewModifier {
         }
     }
 }
+
+/// `.labelStyle(.titleAndIcon)` needs macOS 11.3.
+struct TitleAndIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) { configuration.icon; configuration.title }
+    }
+}

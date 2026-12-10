@@ -216,7 +216,7 @@ struct PersonalHome: View {
 
     private var sharingStrip: some View {
         HStack(spacing: metrics.size(12)) {
-            Image(systemName: "laptopcomputer").foregroundColor(.teal)
+            Image(systemName: "laptopcomputer").foregroundColor(.systemTeal)
             Text("Share this Mac").font(metrics.font(13, weight: .semibold))
             Text("Paused").font(metrics.font(12)).foregroundColor(.secondary)
             Spacer()

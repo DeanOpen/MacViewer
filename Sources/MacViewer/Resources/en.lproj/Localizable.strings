@@ -610,7 +610,6 @@
 "Open monitors in separate windows" = "Open monitors in separate windows";
 "Arrange monitor windows" = "Arrange monitor windows";
 "This monitor is unavailable. Waiting for its desktop image." = "This monitor is unavailable. Waiting for its desktop image.";
-"This personal build must be updated from source to preserve your monitor windows." = "This personal build must be updated from source to preserve your monitor windows.";
 
 /* PERSONAL-HOOK: explicit remote controls. */
 "Remote tools" = "Remote tools";

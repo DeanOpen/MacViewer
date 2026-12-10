@@ -199,7 +199,7 @@ struct PersonalSessionToolbar: View {
 
     private func menu(_ title: String, symbol: String, build: @escaping (AppKitMenuBuilder) -> Void) -> some View {
         AppKitMenuButton(makeMenu: build) {
-            Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
+            Label(L(title), systemImage: symbol).labelStyle(TitleAndIconLabelStyle())
         }
         .fixedSize()
     }
@@ -307,7 +307,7 @@ struct PersonalSessionToolbar: View {
             let reason = PersonalRemoteActions.disabledReason(isConnected: isConnected, allowsControl: allowsControl,
                                                               controlEnabled: controlEnabled)
             Button { callbacks.releaseInput(); action() } label: {
-                Label(L(title), systemImage: symbol).labelStyle(.titleAndIcon)
+                Label(L(title), systemImage: symbol).labelStyle(TitleAndIconLabelStyle())
                     .padding(.horizontal, metrics.size(6)).frame(height: metrics.size(24))
                     .shapeBackground(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
             }

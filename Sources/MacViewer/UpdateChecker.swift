@@ -95,11 +95,6 @@ final class UpdateChecker: ObservableObject {
     /// read-only location), the downloaded DMG is opened instead.
     func install() {
         guard let release = availableRelease, task == nil else { return }
-        // PERSONAL-HOOK: an upstream binary would erase the personal layer.
-        guard Bundle.main.object(forInfoDictionaryKey: "MacViewerPersonalBuild") as? Bool != true else {
-            installError = L("This personal build must be updated from source to preserve your monitor windows.")
-            return
-        }
         guard let dmgURL = release.dmgURL else { NSWorkspace.shared.open(release.pageURL); return }
         installError = nil
         state = .downloading(release, progress: 0)
