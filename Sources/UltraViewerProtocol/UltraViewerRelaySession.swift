@@ -129,7 +129,7 @@ public actor UltraViewerRelaySession {
             case .relayClosed: "The relay connection to the Windows computer closed."
             case .endedByPeer: "The Windows computer ended the session."
             case .wrongPassword: "UltraViewer rejected the partner password."
-            case let .lookupRejected(code): "UltraViewer declined the partner lookup (code \(code))."
+            case let .lookupRejected(code): Self.lookupText(code)
             case .invalidLookupRoute: "UltraViewer returned an incomplete partner address."
             case .partnerBlocked: "The Windows computer blocked this connection."
             case .verificationRequired: UltraViewerVerification.message
@@ -137,6 +137,18 @@ public actor UltraViewerRelaySession {
             case .malformedInitialization: "The Windows computer returned incomplete screen information."
             case .consumerTooSlow: "The remote session could not deliver its status updates."
             case .viewOnly: "The Windows computer has enabled view-only access."
+            }
+        }
+
+        /// The lookup reply's status, as the Windows client's frmMain explains it
+        /// (Form1.ManipulateTargetInfo picks a Language.ini line for each code).
+        static func lookupText(_ code: Int32) -> String {
+            switch code {
+            case 0, 11: "The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer."
+            case 3: "UltraViewer does not recognise this partner ID. Check the ID and try again."
+            case 5: "The partner uses a newer UltraViewer version than this app supports."
+            case 8, 10: "UltraViewer refused the connection because of the partner's license."
+            default: "UltraViewer declined the partner lookup (code \(code))."
             }
         }
     }

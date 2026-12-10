@@ -32,7 +32,7 @@ curl -L -o linuxviewer.deb https://github.com/DeanOpen/MacViewer/releases/latest
 sudo apt install ./linuxviewer.deb
 ```
 
-Or the portable tarball (any distro, no install):
+Or the portable tarball (any distro with PipeWire, no install):
 
 ```sh
 curl -L https://github.com/DeanOpen/MacViewer/releases/latest/download/linuxviewer-x86_64.tar.gz | sudo tar -xz -C /
@@ -44,7 +44,7 @@ Then run `linuxviewer`.
 
 Requirements: Rust 1.80+, plus on Linux `libxkbcommon-dev`, `libx11-dev`,
 `libxcb1-dev`, `libasound2-dev`, `libpipewire-0.3-dev` and `libclang-dev` (drop
-PipeWire with `--no-default-features`, which also removes Wayland hosting). The
+PipeWire with `--no-default-features --features desktop`, which also removes Wayland hosting). The
 crate reads `../Sources/UltraViewerProtocol/Resources/8bit.dat`, so build it
 inside a full checkout of this repository.
 

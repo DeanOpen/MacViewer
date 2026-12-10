@@ -925,3 +925,16 @@ struct PersonalStackedMonitorTests {
         #expect(PersonalEstimatedMonitors.estimate(width: 1920, height: 1200).isEmpty)
     }
 }
+
+struct PersonalIDSuggestionsTests {
+    @Test func prefixMatchesComeFirstInRecentOrder() {
+        let recent = ["206594096", "111206000", "206111222", "333444555"]
+        #expect(PersonalIDSuggestions.matches(typed: "206", recent: recent) == ["206594096", "206111222", "111206000"])
+        #expect(PersonalIDSuggestions.matches(typed: "206 59", recent: recent) == ["206594096"])
+    }
+
+    @Test func nothingForEmptyOrCompleteID() {
+        #expect(PersonalIDSuggestions.matches(typed: "", recent: ["206594096"]).isEmpty)
+        #expect(PersonalIDSuggestions.matches(typed: "206594096", recent: ["206594096"]).isEmpty)
+    }
+}

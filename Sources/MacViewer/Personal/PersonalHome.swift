@@ -93,7 +93,9 @@ struct PersonalHome: View {
                     TextField("Windows UltraViewer ID", text: idBinding)
                         .font(metrics.font(17, weight: .semibold, design: .rounded)).digitsMonospaced()
                         .focusOnRequest($focus, equals: .partner)
-                        .submitAction { focus = .password }
+                        .submitAction {
+                            if let first = idSuggestions.first { choose(first) } else { focus = .password }
+                        }
                 }
                 .frame(minWidth: metrics.size(220))
                 field(symbol: "key") {
@@ -111,11 +113,44 @@ struct PersonalHome: View {
                 .prominentButton().controlSize(.large)
                 .disabled(!model.canConnect && sessions.activeSession(for: model.partnerID) == nil)
             }
+            if !idSuggestions.isEmpty { suggestionRow }
             if let error = sessions.formError ?? model.errorMessage { errorLabel(error) }
         }
         .padding(metrics.size(20))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(PersonalPanel())
+    }
+
+    private var idSuggestions: [String] {
+        PersonalIDSuggestions.matches(typed: model.partnerID, recent: model.recentPartners)
+    }
+
+    /// Familiar computers matching the typed digits; Return takes the first.
+    private var suggestionRow: some View {
+        HStack(spacing: metrics.size(8)) {
+            Image(systemName: "clock.arrow.circlepath").foregroundColor(.secondary)
+            ForEach(idSuggestions, id: \.self) { id in
+                Button { choose(id) } label: {
+                    HStack(spacing: 4) {
+                        if let name = model.partnerName(id) ?? PersonalComputerHistory.info(for: id)?.name {
+                            Text(name).fontWeight(.semibold).lineLimit(1)
+                        }
+                        Text(PersonalCredentials.grouped(id)).foregroundColor(.secondary).digitsMonospaced()
+                    }
+                    .font(metrics.font(12))
+                    .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(26))
+                    .shapeBackground(Palette.field, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Palette.border))
+                }
+                .buttonStyle(.plain)
+                .help(L("Use this computer"))
+            }
+        }
+    }
+
+    private func choose(_ id: String) {
+        model.partnerID = id
+        focus = .password
     }
 
     /// Shown in groups of three; only digits are kept. A pasted "ID … Pass …"

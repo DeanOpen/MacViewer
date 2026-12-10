@@ -5,10 +5,9 @@ set -euo pipefail
 # counterpart of scripts/package_app.sh. Run on Linux (or in a Linux container);
 # it needs cargo, and dpkg-deb for the .deb. Output lands in dist/linux/.
 #
-# Two variants are produced:
-#   linuxviewer           lean (default): no PipeWire, installs anywhere.
-#                         Viewer, control, X11 hosting, audio, chat, files.
-#   linuxviewer-wayland   adds Wayland hosting; needs libpipewire-0.3-0.
+# One package, linuxviewer, with every feature: viewer, control, audio, chat,
+# files, and hosting on X11 or Wayland (picked at run time; Wayland hosting goes
+# through xdg-desktop-portal and PipeWire, so it needs libpipewire-0.3-0).
 
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_root"
@@ -60,8 +59,7 @@ Keywords=remote;desktop;ultraviewer;vnc;
 DESKTOP
 
   # Tarball (named + fixed-name for the stable download link).
-  local tag
-  if [ "$pkg" = "linuxviewer" ]; then tag="linuxviewer"; else tag="linuxviewer-wayland"; fi
+  local tag="$pkg"
   tar -C "$stage" -czf "$out/${tag}-${version}-${arch}.tar.gz" .
   cp "$out/${tag}-${version}-${arch}.tar.gz" "$out/${tag}-${arch}.tar.gz"
   echo "wrote ${tag}-${version}-${arch}.tar.gz"
@@ -100,13 +98,11 @@ DESKTOP
   rm -rf "$stage"
 }
 
-# Lean default: installs anywhere.
-build_variant linuxviewer "--no-default-features --features desktop" "" ""
-# Wayland variant: adds PipeWire. Conflicts with the lean package (same binary).
-build_variant linuxviewer-wayland "" ", libpipewire-0.3-0" \
-"Conflicts: linuxviewer
-Provides: linuxviewer
-Replaces: linuxviewer
+# The former linuxviewer-wayland package is folded into this one.
+build_variant linuxviewer "" ", libpipewire-0.3-0" \
+"Conflicts: linuxviewer-wayland
+Provides: linuxviewer-wayland
+Replaces: linuxviewer-wayland
 "
 
 ( cd "$out" && { sha256sum linuxviewer* 2>/dev/null || shasum -a 256 linuxviewer*; } ) > "$out/SHA256SUMS-linux.txt" || true

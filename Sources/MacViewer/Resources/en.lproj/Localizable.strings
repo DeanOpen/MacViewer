@@ -590,6 +590,10 @@
 "Connect to a computer" = "Connect to a computer";
 "Enter the ID and password shown in UltraViewer on the other computer." = "Enter the ID and password shown in UltraViewer on the other computer.";
 "The Windows connection timed out." = "The Windows connection timed out.";
+"The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer." = "The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer.";
+"UltraViewer does not recognise this partner ID. Check the ID and try again." = "UltraViewer does not recognise this partner ID. Check the ID and try again.";
+"The partner uses a newer UltraViewer version than this app supports." = "The partner uses a newer UltraViewer version than this app supports.";
+"UltraViewer refused the connection because of the partner's license." = "UltraViewer refused the connection because of the partner's license.";
 "UltraViewer rejected the partner password." = "UltraViewer rejected the partner password.";
 "UltraViewer returned an incomplete partner address." = "UltraViewer returned an incomplete partner address.";
 "The Windows computer blocked this connection." = "The Windows computer blocked this connection.";
@@ -737,3 +741,4 @@
 "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions.";
 "The remote cursor and wallpaper are always off in this build." = "The remote cursor and wallpaper are always off in this build.";
 "%ld unread messages" = "%ld unread messages";
+"Use this computer" = "Use this computer";

@@ -153,7 +153,11 @@ impl CommandConnection {
 
 fn lookup_status_text(status: i32) -> String {
     match status {
-        0 => "The partner ID is not online.".into(),
+        // Form1.ManipulateTargetInfo picks a Language.ini line for each code.
+        0 | 11 => "The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer.".into(),
+        3 => "UltraViewer does not recognise this partner ID. Check the ID and try again.".into(),
+        5 => "The partner uses a newer UltraViewer version than this app supports.".into(),
+        8 | 10 => "UltraViewer refused the connection because of the partner's license.".into(),
         _ => format!("UltraViewer declined the partner lookup (code {status})."),
     }
 }

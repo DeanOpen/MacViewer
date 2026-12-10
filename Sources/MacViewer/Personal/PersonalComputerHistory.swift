@@ -92,3 +92,21 @@ enum PersonalHomeFilter {
         return fold(name ?? "").contains(fold(trimmed)) || id.contains(digits.isEmpty ? trimmed : digits)
     }
 }
+
+/// Familiar computers offered while an ID is typed, as UltraViewer's ID box
+/// completes from its history: IDs that start with the typed digits first,
+/// then IDs that contain them, in recent order.
+enum PersonalIDSuggestions {
+    static let limit = 5
+
+    static func matches(typed: String, recent: [String]) -> [String] {
+        let digits = PersonalCredentials.cleanID(typed)
+        guard !digits.isEmpty else { return [] }
+        let candidates = recent.map(PersonalCredentials.cleanID).filter { !$0.isEmpty && $0 != digits }
+        var seen = Set<String>()
+        let ordered = (candidates.filter { $0.hasPrefix(digits) }
+            + candidates.filter { !$0.hasPrefix(digits) && $0.contains(digits) })
+            .filter { seen.insert($0).inserted }
+        return Array(ordered.prefix(limit))
+    }
+}

@@ -55,10 +55,10 @@ cp ThirdParty/zstd/COPYING "$app_directory/Contents/Resources/Licenses/Zstandard
 mkdir -p "$app_directory/Contents/Resources/Licenses/G722"
 cp ThirdParty/g722/LICENSE "$app_directory/Contents/Resources/Licenses/G722/LICENSE"
 cp ThirdParty/g722/WEBRTC_LICENSE "$app_directory/Contents/Resources/Licenses/G722/WEBRTC_LICENSE"
-# Replace the executable atomically so an already-running development app keeps
-# its original mapped inode while a newly launched process gets the new build.
 mkdir -p "$app_directory/Contents/Resources/Licenses/stb_image"
 cp ThirdParty/stb/LICENSE "$app_directory/Contents/Resources/Licenses/stb_image/LICENSE"
+# Replace the executable atomically so an already-running development app keeps
+# its original mapped inode while a newly launched process gets the new build.
 cp "$binary_directory/MacViewer" "$app_directory/Contents/MacOS/MacViewer.new"
 mv -f "$app_directory/Contents/MacOS/MacViewer.new" "$app_directory/Contents/MacOS/MacViewer"
 # The stdio MCP server that AI apps launch; it relays to the running app.

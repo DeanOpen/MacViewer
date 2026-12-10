@@ -197,19 +197,23 @@ async fn portal_main(started: mpsc::Sender<std::result::Result<Started, String>>
             let _ = path.parent().map(std::fs::create_dir_all);
             let _ = std::fs::write(path, t);
         }
-        if !selected.devices().contains(DeviceType::Pointer) {
-            eprintln!("The desktop did not grant pointer control; the viewer can only watch.");
+        let devices = selected.devices();
+        if !devices.contains(DeviceType::Pointer) || !devices.contains(DeviceType::Keyboard) {
+            eprintln!("The desktop did not grant mouse and keyboard control; the viewer can only watch. \
+                       Share again and allow remote interaction in the desktop's dialog.");
+            // A restore token would bring back the same limited grant without asking.
+            if let Some(path) = token_path() { let _ = std::fs::remove_file(path); }
         }
         let streams = selected.streams().iter().map(|s| (s.pipe_wire_node_id(), s.position(), s.size())).collect();
         let fd = cast.open_pipe_wire_remote(&session, Default::default()).await?;
-        Ok::<_, ashpd::Error>((remote, session, Started { streams, fd }))
+        Ok::<_, ashpd::Error>((remote, session, devices, Started { streams, fd }))
     };
-    let (remote, session) = match setup.await {
-        Ok((remote, session, s)) => {
+    let (remote, session, devices) = match setup.await {
+        Ok((remote, session, devices, s)) => {
             if started.send(Ok(s)).is_err() {
                 return;
             }
-            (remote, session)
+            (remote, session, devices)
         }
         Err(e) => {
             let _ = started.send(Err(portal_error_text(&e)));
@@ -217,7 +221,17 @@ async fn portal_main(started: mpsc::Sender<std::result::Result<Started, String>>
         }
     };
     let state = |p: bool| if p { KeyState::Pressed } else { KeyState::Released };
+    let mut reported = false;
     while let Some(cmd) = cmds.recv().await {
+        // The portal rejects every call for a device it did not grant
+        // ("Session is not allowed to call NotifyPointer methods").
+        let needed = match cmd {
+            PortalCmd::Keysym { .. } | PortalCmd::Keycode { .. } => DeviceType::Keyboard,
+            _ => DeviceType::Pointer,
+        };
+        if !devices.contains(needed) {
+            continue;
+        }
         let r = match cmd {
             PortalCmd::Motion { node, x, y } => remote.notify_pointer_motion_absolute(&session, node, x, y, Default::default()).await,
             PortalCmd::Button { code, pressed } => remote.notify_pointer_button(&session, code, state(pressed), Default::default()).await,
@@ -226,7 +240,10 @@ async fn portal_main(started: mpsc::Sender<std::result::Result<Started, String>>
             PortalCmd::Keycode { code, pressed } => remote.notify_keyboard_keycode(&session, code, state(pressed), Default::default()).await,
         };
         if let Err(e) = r {
-            eprintln!("Portal input failed: {e}");
+            if !reported {
+                eprintln!("Portal input failed: {e}");
+                reported = true;
+            }
         }
     }
 }

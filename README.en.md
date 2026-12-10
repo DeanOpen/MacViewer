@@ -216,18 +216,14 @@ sudo apt install ./linuxviewer.deb
 linuxviewer                       # open the connect window
 ```
 
-This download is lean: it needs only the C runtime and ALSA, so it installs on
-any distro with one command. It includes everything except **Wayland hosting**
-(viewing, control, X11 hosting, audio, chat and files all work). To host your
-own screen from a Wayland session, use the Wayland build, which also needs
-PipeWire:
+There is **one package** with every feature: viewing, control, audio, chat,
+files, and hosting on X11 or Wayland (picked at run time). Wayland hosting goes
+through xdg-desktop-portal and PipeWire (`libpipewire-0.3-0`, already present on
+most current distros). The former `linuxviewer-wayland` package is folded into
+this one. On Arch Linux there is the AUR package
+[`linuxviewer-git`](https://aur.archlinux.org/packages/linuxviewer-git).
 
-```sh
-curl -L -o linuxviewer.deb https://github.com/DeanOpen/MacViewer/releases/latest/download/linuxviewer-wayland-amd64.deb
-sudo apt install ./linuxviewer.deb
-```
-
-**Or the portable tarball** (any distro, no install):
+**Or the portable tarball** (any distro with PipeWire, no install):
 
 ```sh
 curl -L https://github.com/DeanOpen/MacViewer/releases/latest/download/linuxviewer-x86_64.tar.gz | sudo tar -xz -C /

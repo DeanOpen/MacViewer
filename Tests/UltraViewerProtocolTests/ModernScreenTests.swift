@@ -440,3 +440,9 @@ private func solidJPEG(width: Int, height: Int) -> Data {
     try renderer.apply(empty, rawPixels: try ModernScreenRenderer.decompressMainPixels(empty))
     #expect(renderer.lastFrameNumber == 1)
 }
+
+@Test func lookupStatusesExplainThemselves() {
+    let offline = UltraViewerRelaySession.Failure.lookupRejected(11).errorDescription ?? ""
+    #expect(offline.contains("not running UltraViewer"))
+    #expect(UltraViewerRelaySession.Failure.lookupRejected(42).errorDescription?.contains("code 42") == true)
+}

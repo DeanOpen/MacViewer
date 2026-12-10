@@ -23,7 +23,7 @@ pub const MAX_MASTER_PASSWORD: usize = 64;
 pub struct Profile {
     pub registration: Registration,
     /// User-chosen name (`display_name=` in the profile file, or
-    /// $LINUXVIEWER_NAME); empty means the default.
+    /// $LINUXVIEWER_NAME); empty means the host name.
     pub display_name: String,
     pub path: PathBuf,
 }
@@ -72,8 +72,10 @@ impl Profile {
     /// The name sent in a partner login: ASCII without the reserved
     /// characters, at most 20 characters (MacRegistrationProfile.loginWireName).
     pub fn login_display_name(&self) -> String {
-        let name = login_wire_name(&self.display_name);
-        if name.is_empty() { DEFAULT_DISPLAY_NAME.into() } else { name }
+        // Like UltraViewer, partners see this computer's host name unless the
+        // user chose a name.
+        [self.display_name.clone(), host_name()].iter().map(|n| login_wire_name(n))
+            .find(|n| !n.is_empty()).unwrap_or_else(|| DEFAULT_DISPLAY_NAME.into())
     }
 
     pub fn id_file(&self) -> &Path {

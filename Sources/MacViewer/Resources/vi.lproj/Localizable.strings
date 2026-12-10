@@ -590,6 +590,10 @@
 "Connect to a computer" = "Kết nối tới máy tính";
 "Enter the ID and password shown in UltraViewer on the other computer." = "Nhập ID và mật khẩu hiển thị trong UltraViewer trên máy kia.";
 "The Windows connection timed out." = "Kết nối tới máy Windows đã hết thời gian chờ.";
+"The partner computer is not running UltraViewer or is not connected to the internet. Check the ID and ask the partner to open UltraViewer." = "Máy đối tác không mở UltraViewer hoặc không có kết nối mạng. Hãy kiểm tra lại ID và nhờ đối tác mở UltraViewer.";
+"UltraViewer does not recognise this partner ID. Check the ID and try again." = "UltraViewer không nhận ra ID đối tác này. Hãy kiểm tra lại ID rồi thử lại.";
+"The partner uses a newer UltraViewer version than this app supports." = "Đối tác đang dùng phiên bản UltraViewer mới hơn mức ứng dụng này hỗ trợ.";
+"UltraViewer refused the connection because of the partner's license." = "UltraViewer từ chối kết nối do license của máy đối tác.";
 "UltraViewer rejected the partner password." = "UltraViewer từ chối mật khẩu đối tác.";
 "UltraViewer returned an incomplete partner address." = "UltraViewer trả về địa chỉ đối tác không đầy đủ.";
 "The Windows computer blocked this connection." = "Máy Windows đã chặn kết nối này.";
@@ -737,3 +741,4 @@
 "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer không còn lưu mật khẩu. Nút này xóa các mật khẩu còn sót trong Keychain từ phiên bản trước.";
 "The remote cursor and wallpaper are always off in this build." = "Bản này luôn tắt con trỏ và hình nền của máy từ xa.";
 "%ld unread messages" = "%ld tin chưa đọc";
+"Use this computer" = "Dùng máy tính này";

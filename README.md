@@ -212,17 +212,13 @@ sudo apt install ./linuxviewer.deb
 linuxviewer                       # mở cửa sổ kết nối
 ```
 
-Bản tải này gọn nhẹ: chỉ cần thư viện C và ALSA nên cài được trên mọi bản Linux
-bằng một lệnh. Nó có đủ tính năng trừ **chia sẻ màn hình trên Wayland** (xem, điều
-khiển, chia sẻ màn hình X11, âm thanh, chat và gửi file đều chạy). Muốn chia sẻ màn
-hình từ phiên Wayland thì dùng bản Wayland, bản này cần thêm PipeWire:
+Chỉ có **một gói duy nhất** với đủ tính năng: xem, điều khiển, âm thanh, chat, gửi
+file và chia sẻ màn hình trên cả X11 lẫn Wayland (tự chọn lúc chạy). Chia sẻ màn hình
+Wayland đi qua xdg-desktop-portal và PipeWire (`libpipewire-0.3-0`, có sẵn trên hầu
+hết các bản Linux hiện nay). Gói `linuxviewer-wayland` cũ đã được gộp vào gói này.
+Trên Arch Linux có gói AUR [`linuxviewer-git`](https://aur.archlinux.org/packages/linuxviewer-git).
 
-```sh
-curl -L -o linuxviewer.deb https://github.com/DeanOpen/MacViewer/releases/latest/download/linuxviewer-wayland-amd64.deb
-sudo apt install ./linuxviewer.deb
-```
-
-**Hoặc bản nén chạy ngay** (mọi bản Linux, không cần cài):
+**Hoặc bản nén chạy ngay** (mọi bản Linux có PipeWire, không cần cài):
 
 ```sh
 curl -L https://github.com/DeanOpen/MacViewer/releases/latest/download/linuxviewer-x86_64.tar.gz | sudo tar -xz -C /
