@@ -159,10 +159,12 @@ struct PersonalHome: View {
                     Button { choose(id) } label: {
                         HStack(spacing: metrics.size(10)) {
                             Image(systemName: "desktopcomputer").foregroundColor(.secondary)
+                            let name = model.partnerName(id) ?? info?.name
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(model.partnerName(id) ?? info?.name ?? PersonalCredentials.grouped(id))
-                                    .font(metrics.font(13, weight: .semibold)).lineLimit(1)
-                                Text(PersonalCredentials.grouped(id))
+                                Text(name ?? PersonalCredentials.grouped(id))
+                                    .font(metrics.font(13, weight: .semibold)).lineLimit(1).digitsMonospaced()
+                                // The ID once: under the name, or "Windows computer" when it is the title.
+                                Text(name == nil ? L("Windows computer") : PersonalCredentials.grouped(id))
                                     .font(metrics.font(11)).foregroundColor(.secondary).digitsMonospaced()
                             }
                             Spacer(minLength: metrics.size(12))
@@ -270,7 +272,7 @@ struct PersonalHome: View {
                     .frame(maxWidth: .infinity, minHeight: metrics.size(80))
                     .modifier(PersonalPanel())
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.size(260)), spacing: metrics.size(12))],
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: metrics.size(260)), spacing: metrics.size(12), alignment: .top)],
                           spacing: metrics.size(12)) {
                     ForEach(visibleIDs, id: \.self) { id in
                         let info = PersonalComputerHistory.info(for: id)
@@ -328,9 +330,10 @@ private struct PersonalComputerTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.size(10)) {
+            // Not .disabled: that greys out the name and ID while the password is asked.
             Button { reconnect.tap(id) } label: { header }
                 .buttonStyle(.plain)
-                .disabled(isAsking)
+                .allowsHitTesting(!isAsking)
             if case let .needsPassword(error) = state { passwordForm(error: error) }
             if case let .failed(error) = state {
                 HStack(alignment: .firstTextBaseline) {
