@@ -56,5 +56,3 @@ pipewire = { version = "0.10", optional = true }
 tokio = { version = "1", optional = true, features = ["rt", "sync", "time"] }
 arboard = { version = "3", optional = true, default-features = false, features = ["wayland-data-control"] }
 
-[profile.release]
-lto = "thin"

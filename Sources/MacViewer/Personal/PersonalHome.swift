@@ -39,6 +39,9 @@ struct PersonalHome: View {
     @State private var sharingExpanded = false
     @State private var search = ""
     @State private var confirmClear = false
+    @State private var idFieldFocused = false
+    @State private var dropdownOpen = false
+    @State private var dropdownHover: String?
     private enum Field { case partner, password }
 
     var body: some View {
@@ -92,12 +95,19 @@ struct PersonalHome: View {
                 field(symbol: "number") {
                     TextField("Windows UltraViewer ID", text: idBinding)
                         .font(metrics.font(17, weight: .semibold, design: .rounded)).digitsMonospaced()
-                        .focusOnRequest($focus, equals: .partner)
+                        .focusOnRequest($focus, equals: .partner, reporting: $idFieldFocused)
                         .submitAction {
-                            if let first = idSuggestions.first { choose(first) } else { focus = .password }
+                            if dropdownVisible, !model.partnerID.isEmpty, let first = idSuggestions.first {
+                                choose(first)
+                            } else {
+                                focus = .password
+                            }
                         }
+                        .onExitCommand { dropdownOpen = false }
                 }
                 .frame(minWidth: metrics.size(220))
+                .overlay(idDropdown, alignment: .topLeading)
+                .zIndex(1)
                 field(symbol: "key") {
                     SecureField("Password from Windows", text: passwordBinding)
                         .font(metrics.font(17, weight: .semibold, design: .rounded))
@@ -113,43 +123,75 @@ struct PersonalHome: View {
                 .prominentButton().controlSize(.large)
                 .disabled(!model.canConnect && sessions.activeSession(for: model.partnerID) == nil)
             }
-            if !idSuggestions.isEmpty { suggestionRow }
             if let error = sessions.formError ?? model.errorMessage { errorLabel(error) }
         }
         .padding(metrics.size(20))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(PersonalPanel())
+        .zIndex(1)
+        .onChange(of: idFieldFocused) { focused in
+            if focused { dropdownOpen = true; return }
+            // A click on a dropdown row can take the focus first; let it land.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { if !idFieldFocused { dropdownOpen = false } }
+        }
+        .onChange(of: model.partnerID) { _ in if idFieldFocused { dropdownOpen = true } }
     }
 
     private var idSuggestions: [String] {
         PersonalIDSuggestions.matches(typed: model.partnerID, recent: model.recentPartners)
     }
 
-    /// Familiar computers matching the typed digits; Return takes the first.
-    private var suggestionRow: some View {
-        HStack(spacing: metrics.size(8)) {
-            Image(systemName: "clock.arrow.circlepath").foregroundColor(.secondary)
-            ForEach(idSuggestions, id: \.self) { id in
-                Button { choose(id) } label: {
-                    HStack(spacing: 4) {
-                        if let name = model.partnerName(id) ?? PersonalComputerHistory.info(for: id)?.name {
-                            Text(name).fontWeight(.semibold).lineLimit(1)
+    /// Opens with the field's focus (macOS 12 and later report it); older
+    /// systems show it once digits are typed.
+    private var dropdownVisible: Bool {
+        guard !idSuggestions.isEmpty else { return false }
+        if #available(macOS 12, *) { return dropdownOpen }
+        return !model.partnerID.isEmpty
+    }
+
+    /// Familiar computers like UltraViewer's ID box: name, ID and when it was
+    /// last used. Typing filters it; Return takes the first row.
+    @ViewBuilder private var idDropdown: some View {
+        if dropdownVisible {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(idSuggestions, id: \.self) { id in
+                    let info = PersonalComputerHistory.info(for: id)
+                    Button { choose(id) } label: {
+                        HStack(spacing: metrics.size(10)) {
+                            Image(systemName: "desktopcomputer").foregroundColor(.secondary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(model.partnerName(id) ?? info?.name ?? PersonalCredentials.grouped(id))
+                                    .font(metrics.font(13, weight: .semibold)).lineLimit(1)
+                                Text(PersonalCredentials.grouped(id))
+                                    .font(metrics.font(11)).foregroundColor(.secondary).digitsMonospaced()
+                            }
+                            Spacer(minLength: metrics.size(12))
+                            if let date = info?.lastConnected {
+                                Text(PersonalComputerHistory.timeAgo(date))
+                                    .font(metrics.font(11)).foregroundColor(.secondary).lineLimit(1)
+                            }
                         }
-                        Text(PersonalCredentials.grouped(id)).foregroundColor(.secondary).digitsMonospaced()
+                        .padding(.horizontal, metrics.size(10)).padding(.vertical, metrics.size(6))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(dropdownHover == id ? Color.accentColor.opacity(0.15) : Color.clear)
+                        .contentShape(Rectangle())
                     }
-                    .font(metrics.font(12))
-                    .padding(.horizontal, metrics.size(10)).frame(height: metrics.size(26))
-                    .shapeBackground(Palette.field, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Palette.border))
+                    .buttonStyle(.plain)
+                    .onHover { dropdownHover = $0 ? id : (dropdownHover == id ? nil : dropdownHover) }
                 }
-                .buttonStyle(.plain)
-                .help(L("Use this computer"))
             }
+            .padding(.vertical, 4)
+            .frame(width: max(metrics.size(340), 0))
+            .shapeBackground(Palette.card, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Palette.border))
+            .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
+            .offset(y: metrics.size(42) + 4)
         }
     }
 
     private func choose(_ id: String) {
         model.partnerID = id
+        dropdownOpen = false
         focus = .password
     }
 

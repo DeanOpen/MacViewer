@@ -93,20 +93,34 @@ enum PersonalHomeFilter {
     }
 }
 
-/// Familiar computers offered while an ID is typed, as UltraViewer's ID box
-/// completes from its history: IDs that start with the typed digits first,
-/// then IDs that contain them, in recent order.
+/// Familiar computers offered in the ID box's dropdown, as UltraViewer's ID
+/// box completes from its history: the latest ones on an empty field, then
+/// IDs that start with the typed digits, then IDs that contain them, in
+/// recent order.
 enum PersonalIDSuggestions {
-    static let limit = 5
+    static let limit = 8
 
     static func matches(typed: String, recent: [String]) -> [String] {
         let digits = PersonalCredentials.cleanID(typed)
-        guard !digits.isEmpty else { return [] }
         let candidates = recent.map(PersonalCredentials.cleanID).filter { !$0.isEmpty && $0 != digits }
+        guard !digits.isEmpty else {
+            var seen = Set<String>()
+            return Array(candidates.filter { seen.insert($0).inserted }.prefix(limit))
+        }
         var seen = Set<String>()
         let ordered = (candidates.filter { $0.hasPrefix(digits) }
             + candidates.filter { !$0.hasPrefix(digits) && $0.contains(digits) })
             .filter { seen.insert($0).inserted }
         return Array(ordered.prefix(limit))
+    }
+}
+
+extension PersonalComputerHistory {
+    /// "5 minutes ago" in the app's language, for the ID dropdown.
+    static func timeAgo(_ date: Date, now: Date = Date()) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.locale = AppLanguage.current.locale
+        formatter.unitsStyle = .full
+        return formatter.localizedString(for: min(date, now), relativeTo: now)
     }
 }

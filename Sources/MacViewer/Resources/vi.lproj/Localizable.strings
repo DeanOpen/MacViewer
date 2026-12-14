@@ -741,4 +741,3 @@
 "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer không còn lưu mật khẩu. Nút này xóa các mật khẩu còn sót trong Keychain từ phiên bản trước.";
 "The remote cursor and wallpaper are always off in this build." = "Bản này luôn tắt con trỏ và hình nền của máy từ xa.";
 "%ld unread messages" = "%ld tin chưa đọc";
-"Use this computer" = "Dùng máy tính này";

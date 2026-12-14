@@ -933,8 +933,14 @@ struct PersonalIDSuggestionsTests {
         #expect(PersonalIDSuggestions.matches(typed: "206 59", recent: recent) == ["206594096"])
     }
 
-    @Test func nothingForEmptyOrCompleteID() {
-        #expect(PersonalIDSuggestions.matches(typed: "", recent: ["206594096"]).isEmpty)
+    @Test func emptyFieldOffersTheLatestComputers() {
+        let recent = (1...12).map { String(format: "1000000%02d", $0) }
+        #expect(PersonalIDSuggestions.matches(typed: "", recent: recent) == Array(recent.prefix(8)))
         #expect(PersonalIDSuggestions.matches(typed: "206594096", recent: ["206594096"]).isEmpty)
+    }
+
+    @Test func timeAgoIsRelative() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        #expect(!PersonalComputerHistory.timeAgo(now.addingTimeInterval(-300), now: now).isEmpty)
     }
 }

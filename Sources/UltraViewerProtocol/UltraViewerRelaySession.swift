@@ -1301,8 +1301,11 @@ public enum UltraViewerVerification {
         /// The page the Windows client opens. HTTPS reaches the same page.
         public func pageURL(language: String, clientVersion: String) -> URL? {
             func value(_ text: String) -> String {
-                // Encode only what a URL cannot carry; the Windows client sends the values raw.
-                text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                // esc is Base64: a raw "+" reaches ASP.NET as a space and "=" or "&"
+                // split the query, so the page answers for a different esc and the ID
+                // server asks again (#31). Encode everything but unreserved characters.
+                let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+                return text.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
             }
             return URL(string: "https://www.ultraviewer.net/api/enter_captcha.aspx?lang=\(value(language))"
                 + "&version=\(value(clientVersion))&extra=\(value(extra))&esc=\(value(esc))")
@@ -1312,13 +1315,30 @@ public enum UltraViewerVerification {
     static let pageMarker = "//captcha_correct::"
 
     /// The answer the page left in its HTML, read like ManualGetCaptchaCorrectResponse.
+    /// The page's own script can hold the marker as a template
+    /// (`"//captcha_correct::" + a + "::" + b + "||"`) before anything is
+    /// answered; such code is skipped so it is never sent as the answer, which
+    /// made the ID server ask again in a loop.
     public static func answer(inPage html: String) -> String? {
-        guard let marker = html.range(of: pageMarker) else { return nil }
-        let parts = html[marker.upperBound...].components(separatedBy: "::")
-        guard parts.count >= 2 else { return nil }
-        var answer = parts[1]
-        if let end = answer.range(of: "||") { answer = String(answer[..<end.lowerBound]) }
-        return validAnswer(answer.trimmingCharacters(in: .whitespacesAndNewlines))
+        var searchStart = html.startIndex
+        while let marker = html.range(of: pageMarker, range: searchStart..<html.endIndex) {
+            searchStart = marker.upperBound
+            var rest = String(html[marker.upperBound...])
+            guard let end = rest.range(of: "||") else { continue }
+            rest = String(rest[..<end.lowerBound])
+            let parts = rest.components(separatedBy: "::")
+            guard parts.count == 2 else { continue }
+            let first = parts[0].trimmingCharacters(in: .whitespacesAndNewlines)
+            let second = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard isPlainValue(first), isPlainValue(second), let answer = validAnswer(second) else { continue }
+            return answer
+        }
+        return nil
+    }
+
+    /// A value the page wrote, not script source around one.
+    private static func isPlainValue(_ text: String) -> Bool {
+        !text.contains { $0.isWhitespace || "\"'`()[]{};<>\\".contains($0) }
     }
 
     /// The second callback argument, if registration can carry it as field 27.

@@ -30,3 +30,22 @@ import Testing
     #expect(UltraViewerVerification.validAnswer("a:b") == nil)
     #expect(UltraViewerVerification.validAnswer("é") == nil)
 }
+
+@Test func securityCheckIgnoresTheMarkerInPageScript() {
+    let template = """
+    <script>function done(a, b) { document.body.innerHTML += "//captcha_correct::" + a + "::" + b + "||"; }</script>
+    <p>Please Enter Captcha text to continue:</p>
+    """
+    #expect(UltraViewerVerification.answer(inPage: template) == nil)
+    #expect(UltraViewerVerification.answer(inPage: template + "<script>\n//captcha_correct::1::Zx9-tok||\n</script>")
+        == "Zx9-tok")
+    #expect(UltraViewerVerification.answer(inPage: "//captcha_correct::' + a + '::' + b + '||") == nil)
+}
+
+@Test func securityCheckEscKeepsBase64Characters() throws {
+    let challenge = UltraViewerVerification.Challenge(esc: "a+b/c==", extra: "x&y")
+    let url = try #require(challenge.pageURL(language: "en", clientVersion: "6.6.133"))
+    #expect(url.absoluteString.hasSuffix("&extra=x%26y&esc=a%2Bb%2Fc%3D%3D"))
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    #expect(items.first { $0.name == "esc" }?.value == "a+b/c==")
+}
