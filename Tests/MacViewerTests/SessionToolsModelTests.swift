@@ -42,6 +42,30 @@ struct SessionToolsModelTests {
         model.deactivate()
     }
 
+    @Test("Copying the same text again sends it again, so the user can retry; a received text is not echoed")
+    func copyingAgainResends() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let suite = "SessionToolsModelTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = SessionToolsModel(pasteboard: board, defaults: defaults)
+        var sent: [String] = []
+        model.activate(sendChat: { _ in }, sendClipboard: { sent.append($0) }, setSharing: { _ in })
+        for _ in 0..<100 where !model.clipboardEnabled { await Task.yield() }
+        board.clearContents(); board.setString("same command", forType: .string)
+        await model.pollClipboardOnce()
+        board.clearContents(); board.setString("same command", forType: .string)
+        await model.pollClipboardOnce()
+        #expect(sent == ["same command", "same command"])
+        await model.pollClipboardOnce()
+        #expect(sent.count == 2)
+        model.receiveClipboard("from windows")
+        await model.pollClipboardOnce()
+        #expect(sent.count == 2)
+        model.deactivate()
+    }
+
     @Test("Ctrl+V or Cmd+V key-down counts as a paste; other keys and key-up do not")
     func pastePressDetection() {
         #expect(RemoteInput.key(keyCode: 9, characters: "v", pressed: true, modifiers: .control).isPastePress)

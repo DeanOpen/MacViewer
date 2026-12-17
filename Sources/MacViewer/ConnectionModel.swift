@@ -343,15 +343,16 @@ final class ConnectionModel: ObservableObject {
             // quick copy-then-paste could paste the old text on Windows. Send
             // the new text first and hold this and later input until it is out.
             heldForPaste = [mapped]
-            let token = generation
+            let hold = UUID()
+            pasteHold = hold
             Task { [weak self] in
                 await self?.tools.pollClipboardOnce()
-                self?.releaseHeldPaste(token)
+                self?.releaseHeldPaste(hold)
             }
             // A stalled send must not freeze the keyboard: paste anyway.
             Task { [weak self] in
                 try? await Task.sleep(seconds: 1)
-                self?.releaseHeldPaste(token)
+                self?.releaseHeldPaste(hold)
             }
             return
         }
@@ -859,15 +860,24 @@ final class ConnectionModel: ObservableObject {
 
     /// Input waiting for a just-copied clipboard to be sent before a paste.
     private var heldForPaste: [RemoteInput]?
+    /// Identifies the current hold, so an older paste's timer cannot release it.
+    private var pasteHold: UUID?
 
-    private func releaseHeldPaste(_ token: UUID) {
-        guard let held = heldForPaste else { return }
+    private func releaseHeldPaste(_ hold: UUID) {
+        guard pasteHold == hold, let held = heldForPaste else { return }
         heldForPaste = nil
-        guard generation == token, phase == .connected, controlEnabled else { return }
+        pasteHold = nil
+        guard phase == .connected else { return }
         for input in held { enqueueInput(input) }
     }
 
     private func enqueueInput(_ input: RemoteInput) {
+        // A release must follow the held paste, never overtake it: otherwise
+        // the paste keys arrive after the release and stay down on Windows.
+        if heldForPaste != nil {
+            heldForPaste?.append(input)
+            return
+        }
         guard let buffer = inputBuffer, !buffer.isFinished else { return }
         do { try buffer.enqueue(input) }
         catch {
@@ -902,6 +912,8 @@ final class ConnectionModel: ObservableObject {
         inputBuffer?.finish()
         inputBuffer = nil
         inputOverflow = nil
+        heldForPaste = nil
+        pasteHold = nil
         inputTask?.cancel()
         inputTask = nil
     }

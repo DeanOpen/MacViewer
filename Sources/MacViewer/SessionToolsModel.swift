@@ -284,7 +284,10 @@ final class SessionToolsModel: ObservableObject {
         let previousChange = clipboardChange
         let previousText = latestClipboardText
         clipboardChange = change
-        guard let text = pasteboard.string(forType: .string), text != latestClipboardText else { return }
+        // A new copy is always sent, even of the same text: copying again is how
+        // a user retries when the peer failed to store the previous send.
+        // Echoes need no text check: receiveClipboard records its changeCount.
+        guard let text = pasteboard.string(forType: .string) else { return }
         guard text.utf16.count <= 524_288 else {
             errorMessage = "Clipboard text exceeds the 1 MB sharing limit."; return
         }
