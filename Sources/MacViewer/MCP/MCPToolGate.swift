@@ -73,8 +73,14 @@ struct MCPClientScale: Sendable {
     func point(x: Int, y: Int, imageWidth: Int, imageHeight: Int,
                session: UUID) -> (x: Int, y: Int) {
         let scale = scale(for: session)
-        return (min(max(0, Int((Double(x) / scale).rounded())), max(0, imageWidth - 1)),
-                min(max(0, Int((Double(y) / scale).rounded())), max(0, imageHeight - 1)))
+        // Clamp in Double first: an agent's huge coordinate divided by a small
+        // screenshot scale is outside Int's range, and Int(_:) would trap.
+        func clamped(_ value: Int, _ size: Int) -> Int {
+            let upper = Double(max(0, size - 1))
+            let scaled = (Double(value) / scale).rounded()
+            return Int(scaled.isNaN ? 0 : min(max(0, scaled), upper))
+        }
+        return (clamped(x, imageWidth), clamped(y, imageHeight))
     }
 }
 
