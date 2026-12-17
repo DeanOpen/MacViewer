@@ -107,7 +107,9 @@ final class ConnectionModel: ObservableObject {
     @Published private(set) var showRemoteCursor = true
     /// Draws the remote cursor shape at the local mouse position while in
     /// control, so the pointer does not wait for a frame round trip.
-    @Published private(set) var localPointer = true
+    @Published private(set) var localPointer = false
+    /// Every screen view (main and per-monitor windows) needs the cursor shape.
+    var drawsRemoteCursor: Bool { showRemoteCursor || localPointer }
     /// Latest round trip to the other computer, or nil before the first ping.
     @Published private(set) var pingMilliseconds: Int?
     /// Mac shortcuts reach the other computer with Control (⌘C → Ctrl+C).
@@ -152,7 +154,7 @@ final class ConnectionModel: ObservableObject {
         self.inputBufferCapacity = inputBufferCapacity
         defaults.register(defaults: [Self.rememberPartnersKey: true, Self.rememberPasswordKey: true,
                                       Self.showRemoteCursorKey: true,
-                                      Self.localPointerKey: true])
+                                      Self.localPointerKey: false])
         rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
         showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
         localPointer = defaults.bool(forKey: Self.localPointerKey)
@@ -556,7 +558,7 @@ final class ConnectionModel: ObservableObject {
     private func updateRemoteCursor() {
         // PERSONAL-HOOK: each monitor projects the original cursor independently.
         monitorWindows.refreshCursor(cursorPresenter.snapshot)
-        guard showRemoteCursor || localPointer, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
+        guard drawsRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
             remoteCursor = nil
             return
         }
@@ -645,7 +647,7 @@ final class ConnectionModel: ObservableObject {
             // Start in control when the partner allows it; View only stays one click away.
             if info.allowsRemoteInput { controlEnabled = true }
             if controlEnabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
-            sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor || localPointer)], requiresControl: false)
+            sendCommands([RemoteControlCommands.cursorPositions(enabled: drawsRemoteCursor)], requiresControl: false)
             let token = generation
             tools.activate(sendChat: { [weak self] text in
                 guard let self, generation == token, phase == .connected else { throw CancellationError() }

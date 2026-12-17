@@ -655,13 +655,22 @@ struct PersonalPrivacyDefaultsTests {
 
     @Test func localPointerAsksForCursorPositionsAndCanBeTurnedOff() async throws {
         let defaults = freshDefaults()
+        let (offModel, offAdapter) = try await connected(allowsInput: true, defaults: defaults)
+        #expect(!offModel.localPointer) // Opt-in: off until the user turns it on.
+        #expect(!offModel.drawsRemoteCursor)
+        #expect(!sent(offAdapter, RemoteControlCommands.cursorPositions(enabled: true)))
+        offModel.disconnect()
+
+        defaults.set(true, forKey: ConnectionModel.localPointerKey)
         let (model, adapter) = try await connected(allowsInput: true, defaults: defaults)
         defer { model.disconnect() }
         #expect(model.localPointer)
         #expect(!model.showRemoteCursor)
+        #expect(model.drawsRemoteCursor) // Per-monitor windows get the cursor shape too.
         #expect(sent(adapter, RemoteControlCommands.cursorPositions(enabled: true)))
         model.setLocalPointer(false)
         #expect(!model.localPointer)
+        #expect(!model.drawsRemoteCursor)
         #expect(!defaults.bool(forKey: ConnectionModel.localPointerKey))
         for _ in 0..<100 where !sent(adapter, RemoteControlCommands.cursorPositions(enabled: false)) {
             try await Task.sleep(for: .milliseconds(10))
