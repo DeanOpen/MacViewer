@@ -28,6 +28,12 @@ public struct TCPDirectPeerCodec: Sendable {
 /// A bounded raw TCP LAN accepting end for Windows' active P2PTryConnect.
 /// It never changes a relay connection, disables encryption, or approves a peer.
 public actor TCPDirectPeerTransport {
+    /// Events the session has not consumed yet. A frame event waits for its
+    /// decompression, render and ack before the next is read, so cursor (28)
+    /// and audio (43) messages pile up behind it; an overflow ends the whole
+    /// LAN channel. Same depth as the relay transport, which carries the same
+    /// traffic (it was 8 here).
+    static let eventBufferLimit = 64
     public struct Advertisement: Sendable, Equatable {
         public let localAddress: RelayIPv4Address
         public let port: UInt16
@@ -94,7 +100,7 @@ public actor TCPDirectPeerTransport {
         identity = token
         self.codec = codec
         listener = server
-        let pair = AsyncThrowingStream<Event, any Swift.Error>.makeStream(bufferingPolicy: .bufferingOldest(8))
+        let pair = AsyncThrowingStream<Event, any Swift.Error>.makeStream(bufferingPolicy: .bufferingOldest(Self.eventBufferLimit))
         events = pair.continuation
         pair.continuation.onTermination = { [weak self] _ in Task { await self?.cancel(token) } }
         server.newConnectionHandler = { [weak self] client in
