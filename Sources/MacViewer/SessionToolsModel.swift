@@ -73,6 +73,9 @@ final class SessionToolsModel: ObservableObject {
     private var clipboardSetup: Task<Void, Never>?
     private var clipboardChange = 0
     private var latestClipboardText: String?
+    /// The clipboard check that is running now, so a paste can wait for it.
+    private var clipboardPoll: Task<Void, Never>?
+    nonisolated(unsafe) private var activationObserver: NSObjectProtocol?
 
     /// Clipboard sharing is opt-in: copied passwords or codes must not reach
     /// the other computer, and it must not replace this Mac's clipboard,
@@ -84,6 +87,16 @@ final class SessionToolsModel: ObservableObject {
         self.pasteboard = pasteboard
         self.defaults = defaults
         defaults.register(defaults: [Self.shareClipboardKey: true])
+        // Text copied in another Mac app is sent as soon as MacViewer comes
+        // forward, not at the next (possibly throttled) poll.
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.pollClipboardOnce() }
+        }
+    }
+
+    deinit {
+        if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
     }
 
     func activate(sendChat: @escaping SendText, sendClipboard: @escaping SendText,
@@ -247,7 +260,23 @@ final class SessionToolsModel: ObservableObject {
         }
     }
 
+    /// True when newly copied Mac text may not have reached the other
+    /// computer yet: a paste sent now could paste the old clipboard.
+    var mayHaveUnsentClipboard: Bool {
+        isActive && clipboardEnabled && (clipboardPoll != nil || pasteboard.changeCount != clipboardChange)
+    }
+
+    /// Sends newly copied text now. Waits for a check already in flight, so on
+    /// return everything copied before the call has been sent (or has failed).
     func pollClipboardOnce() async {
+        if let running = clipboardPoll { await running.value }
+        let task = Task { await self.pollClipboardNow() }
+        clipboardPoll = task
+        await task.value
+        if clipboardPoll == task { clipboardPoll = nil }
+    }
+
+    private func pollClipboardNow() async {
         guard isActive, clipboardEnabled, let sendClipboard else { return }
         let token = generation, revision = clipboardGeneration
         let change = pasteboard.changeCount

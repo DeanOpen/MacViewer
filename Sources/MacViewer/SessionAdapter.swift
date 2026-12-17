@@ -121,6 +121,12 @@ enum RemoteInput: Sendable, Equatable {
 }
 
 extension RemoteInput {
+    /// V (kVK_ANSI_V) pressed with Control or Command: a paste on the peer.
+    var isPastePress: Bool {
+        guard case let .key(code, _, pressed, modifiers) = self else { return false }
+        return pressed && code == 9 && !modifiers.isDisjoint(with: [.control, .command])
+    }
+
     /// ⌘ is sent as Control, so Mac shortcuts like ⌘C reach Windows as
     /// Ctrl+C. Control stays Control; mapping it to the Windows key would open
     /// the Start menu on every lone Control press.

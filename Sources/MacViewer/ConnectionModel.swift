@@ -336,7 +336,26 @@ final class ConnectionModel: ObservableObject {
     // PERSONAL-HOOK: detached monitors already translate into canvas pixels.
     func sendCanvasInput(_ input: RemoteInput) {
         guard phase == .connected, controlEnabled else { return }
-        enqueueInput(swapCommandControl ? input.sendingCommandAsControl() : input)
+        let mapped = swapCommandControl ? input.sendingCommandAsControl() : input
+        if heldForPaste != nil { heldForPaste?.append(mapped); return }
+        if mapped.isPastePress, tools.mayHaveUnsentClipboard {
+            // The clipboard poll runs every 0.5 s and the keys go at once, so a
+            // quick copy-then-paste could paste the old text on Windows. Send
+            // the new text first and hold this and later input until it is out.
+            heldForPaste = [mapped]
+            let token = generation
+            Task { [weak self] in
+                await self?.tools.pollClipboardOnce()
+                self?.releaseHeldPaste(token)
+            }
+            // A stalled send must not freeze the keyboard: paste anyway.
+            Task { [weak self] in
+                try? await Task.sleep(seconds: 1)
+                self?.releaseHeldPaste(token)
+            }
+            return
+        }
+        enqueueInput(mapped)
     }
 
     func setSwapCommandControl(_ enabled: Bool) {
@@ -836,6 +855,16 @@ final class ConnectionModel: ObservableObject {
                 await failInput(error, buffer: buffer, generation: activeGeneration, inputGeneration: activeInputGeneration)
             }
         }
+    }
+
+    /// Input waiting for a just-copied clipboard to be sent before a paste.
+    private var heldForPaste: [RemoteInput]?
+
+    private func releaseHeldPaste(_ token: UUID) {
+        guard let held = heldForPaste else { return }
+        heldForPaste = nil
+        guard generation == token, phase == .connected, controlEnabled else { return }
+        for input in held { enqueueInput(input) }
     }
 
     private func enqueueInput(_ input: RemoteInput) {
