@@ -112,6 +112,7 @@
 "Keyboard input is unavailable with this Windows UltraViewer version. Mouse and clipboard still work; update UltraViewer on the Windows computer to type." = "Keyboard input is unavailable with this Windows UltraViewer version. Mouse and clipboard still work; update UltraViewer on the Windows computer to type.";
 "Display size" = "Display size";
 "Fit to window" = "Fit to window";
+"Local Pointer" = "Local Pointer";
 "Actual size (100%)" = "Actual size (100%)";
 "Fit" = "Fit";
 "Actual" = "Actual";

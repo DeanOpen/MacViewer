@@ -36,6 +36,7 @@ final class ConnectionModel: ObservableObject {
     static let computerAudioKey = "MacViewer.computerAudio"
     /// Persisted remote-cursor overlay preference; on when no value is stored.
     static let showRemoteCursorKey = "MacViewer.showRemoteCursor"
+    static let localPointerKey = "MacViewer.localPointer"
     private static let recentPartnersKey = "MacViewer.recentPartners"
     private static let partnerNamesKey = "MacViewer.partnerNames"
 
@@ -104,6 +105,9 @@ final class ConnectionModel: ObservableObject {
     @Published private(set) var computerAudioEnabled = false
     @Published private(set) var isChangingAudio = false
     @Published private(set) var showRemoteCursor = true
+    /// Draws the remote cursor shape at the local mouse position while in
+    /// control, so the pointer does not wait for a frame round trip.
+    @Published private(set) var localPointer = true
     /// Latest round trip to the other computer, or nil before the first ping.
     @Published private(set) var pingMilliseconds: Int?
     /// Mac shortcuts reach the other computer with Control (⌘C → Ctrl+C).
@@ -147,9 +151,11 @@ final class ConnectionModel: ObservableObject {
         self.audioPlayer = audioPlayer ?? RemoteAudioPlayer(defaults: defaults)
         self.inputBufferCapacity = inputBufferCapacity
         defaults.register(defaults: [Self.rememberPartnersKey: true, Self.rememberPasswordKey: true,
-                                      Self.showRemoteCursorKey: true])
+                                      Self.showRemoteCursorKey: true,
+                                      Self.localPointerKey: true])
         rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
         showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
+        localPointer = defaults.bool(forKey: Self.localPointerKey)
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
             ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
@@ -405,7 +411,14 @@ final class ConnectionModel: ObservableObject {
         showRemoteCursor = enabled
         defaults.set(enabled, forKey: Self.showRemoteCursorKey)
         updateRemoteCursor()
-        sendCommands([RemoteControlCommands.cursorPositions(enabled: enabled)], requiresControl: false)
+        sendCommands([RemoteControlCommands.cursorPositions(enabled: enabled || localPointer)], requiresControl: false)
+    }
+
+    func setLocalPointer(_ enabled: Bool) {
+        localPointer = enabled
+        defaults.set(enabled, forKey: Self.localPointerKey)
+        updateRemoteCursor()
+        sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor || enabled)], requiresControl: false)
     }
 
     func setComputerAudioEnabled(_ enabled: Bool) {
@@ -543,7 +556,7 @@ final class ConnectionModel: ObservableObject {
     private func updateRemoteCursor() {
         // PERSONAL-HOOK: each monitor projects the original cursor independently.
         monitorWindows.refreshCursor(cursorPresenter.snapshot)
-        guard showRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
+        guard showRemoteCursor || localPointer, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
             remoteCursor = nil
             return
         }
@@ -632,7 +645,7 @@ final class ConnectionModel: ObservableObject {
             // Start in control when the partner allows it; View only stays one click away.
             if info.allowsRemoteInput { controlEnabled = true }
             if controlEnabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
-            sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor)], requiresControl: false)
+            sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor || localPointer)], requiresControl: false)
             let token = generation
             tools.activate(sendChat: { [weak self] text in
                 guard let self, generation == token, phase == .connected else { throw CancellationError() }

@@ -643,6 +643,7 @@ struct PersonalPrivacyDefaultsTests {
     @Test func remoteCursorIsAlwaysOff() async throws {
         let defaults = freshDefaults()
         defaults.set(true, forKey: ConnectionModel.showRemoteCursorKey)
+        defaults.set(false, forKey: ConnectionModel.localPointerKey)
         let (model, adapter) = try await connected(allowsInput: true, defaults: defaults)
         defer { model.disconnect() }
         #expect(!model.showRemoteCursor)
@@ -650,6 +651,22 @@ struct PersonalPrivacyDefaultsTests {
         #expect(!model.showRemoteCursor)
         #expect(sent(adapter, RemoteControlCommands.cursorPositions(enabled: false)))
         #expect(!sent(adapter, RemoteControlCommands.cursorPositions(enabled: true)))
+    }
+
+    @Test func localPointerAsksForCursorPositionsAndCanBeTurnedOff() async throws {
+        let defaults = freshDefaults()
+        let (model, adapter) = try await connected(allowsInput: true, defaults: defaults)
+        defer { model.disconnect() }
+        #expect(model.localPointer)
+        #expect(!model.showRemoteCursor)
+        #expect(sent(adapter, RemoteControlCommands.cursorPositions(enabled: true)))
+        model.setLocalPointer(false)
+        #expect(!model.localPointer)
+        #expect(!defaults.bool(forKey: ConnectionModel.localPointerKey))
+        for _ in 0..<100 where !sent(adapter, RemoteControlCommands.cursorPositions(enabled: false)) {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(sent(adapter, RemoteControlCommands.cursorPositions(enabled: false)))
     }
 
     @Test func remoteWallpaperIsHiddenOnceControlIsOn() async throws {

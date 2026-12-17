@@ -112,6 +112,7 @@
 "Keyboard input is unavailable with this Windows UltraViewer version. Mouse and clipboard still work; update UltraViewer on the Windows computer to type." = "Phiên bản UltraViewer trên máy Windows không hỗ trợ gõ phím. Chuột và clipboard vẫn hoạt động; hãy cập nhật UltraViewer trên máy Windows để gõ phím.";
 "Display size" = "Kích thước hiển thị";
 "Fit to window" = "Vừa cửa sổ";
+"Local Pointer" = "Con trỏ tại chỗ";
 "Actual size (100%)" = "Kích thước thực (100%)";
 "Fit" = "Vừa khung";
 "Actual" = "Thực";
