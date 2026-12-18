@@ -59,3 +59,14 @@ struct RemoteScreenViewTests {
         #expect(!view.acceptsFirstMouse(for: nil))
     }
 }
+
+struct RemoteScreenCommandKeyTests {
+    @Test("With shortcuts kept on the Mac, Command keys never reach Windows; other modifiers still do")
+    func commandKeysStayLocal() {
+        #expect(!RemoteScreenModifiers.sendsModifierKey(0x37, forwardsShortcuts: false))
+        #expect(!RemoteScreenModifiers.sendsModifierKey(0x36, forwardsShortcuts: false))
+        #expect(RemoteScreenModifiers.sendsModifierKey(0x38, forwardsShortcuts: false))
+        #expect(RemoteScreenModifiers.sendsModifierKey(0x3b, forwardsShortcuts: false))
+        #expect(RemoteScreenModifiers.sendsModifierKey(0x37, forwardsShortcuts: true))
+    }
+}

@@ -395,7 +395,9 @@ final class RemoteScreenNSView: NSView {
         if RemoteScreenModifiers.isModifierKeyCode(event.keyCode) {
             let pressed = !modifierKeysDown.contains(event.keyCode)
             if pressed { modifierKeysDown.insert(event.keyCode) } else { modifierKeysDown.remove(event.keyCode) }
-            onInput?(.key(keyCode: event.keyCode, characters: nil, pressed: pressed, modifiers: current))
+            if RemoteScreenModifiers.sendsModifierKey(event.keyCode, forwardsShortcuts: forwardsShortcuts) {
+                onInput?(.key(keyCode: event.keyCode, characters: nil, pressed: pressed, modifiers: current))
+            }
         }
         onInput?(.modifiers(current))
     }
@@ -552,6 +554,13 @@ enum RemoteScreenFocus {
 
 /// Mac hardware key codes of the four side-specific modifiers (HIToolbox kVK_*).
 enum RemoteScreenModifiers {
+    /// With shortcuts kept on this Mac, a Command key press must not reach the
+    /// peer at all: unmapped it is the Windows key, and a lone press/release
+    /// pair opens the Start menu on every ⌘C, ⌘V or ⌘Tab used locally.
+    static func sendsModifierKey(_ code: UInt16, forwardsShortcuts: Bool) -> Bool {
+        forwardsShortcuts || (code != 0x36 && code != 0x37)
+    }
+
     static func isModifierKeyCode(_ code: UInt16) -> Bool {
         switch code {
         case 0x36, 0x37, // RightCommand, Command
