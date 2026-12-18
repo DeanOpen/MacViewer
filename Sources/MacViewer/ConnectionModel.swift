@@ -336,7 +336,27 @@ final class ConnectionModel: ObservableObject {
     // PERSONAL-HOOK: detached monitors already translate into canvas pixels.
     func sendCanvasInput(_ input: RemoteInput) {
         guard phase == .connected, controlEnabled else { return }
-        enqueueInput(swapCommandControl ? input.sendingCommandAsControl() : input)
+        let mapped = swapCommandControl ? input.sendingCommandAsControl() : input
+        if heldForPaste != nil { heldForPaste?.append(mapped); return }
+        if mapped.isPastePress, tools.mayHaveUnsentClipboard {
+            // The clipboard poll runs every 0.5 s and the keys go at once, so a
+            // quick copy-then-paste could paste the old text on Windows. Send
+            // the new text first and hold this and later input until it is out.
+            heldForPaste = [mapped]
+            let hold = UUID()
+            pasteHold = hold
+            Task { [weak self] in
+                await self?.tools.pollClipboardOnce()
+                self?.releaseHeldPaste(hold)
+            }
+            // A stalled send must not freeze the keyboard: paste anyway.
+            Task { [weak self] in
+                try? await Task.sleep(seconds: 1)
+                self?.releaseHeldPaste(hold)
+            }
+            return
+        }
+        enqueueInput(mapped)
     }
 
     func setSwapCommandControl(_ enabled: Bool) {
@@ -838,7 +858,26 @@ final class ConnectionModel: ObservableObject {
         }
     }
 
+    /// Input waiting for a just-copied clipboard to be sent before a paste.
+    private var heldForPaste: [RemoteInput]?
+    /// Identifies the current hold, so an older paste's timer cannot release it.
+    private var pasteHold: UUID?
+
+    private func releaseHeldPaste(_ hold: UUID) {
+        guard pasteHold == hold, let held = heldForPaste else { return }
+        heldForPaste = nil
+        pasteHold = nil
+        guard phase == .connected else { return }
+        for input in held { enqueueInput(input) }
+    }
+
     private func enqueueInput(_ input: RemoteInput) {
+        // A release must follow the held paste, never overtake it: otherwise
+        // the paste keys arrive after the release and stay down on Windows.
+        if heldForPaste != nil {
+            heldForPaste?.append(input)
+            return
+        }
         guard let buffer = inputBuffer, !buffer.isFinished else { return }
         do { try buffer.enqueue(input) }
         catch {
@@ -873,6 +912,8 @@ final class ConnectionModel: ObservableObject {
         inputBuffer?.finish()
         inputBuffer = nil
         inputOverflow = nil
+        heldForPaste = nil
+        pasteHold = nil
         inputTask?.cancel()
         inputTask = nil
     }
