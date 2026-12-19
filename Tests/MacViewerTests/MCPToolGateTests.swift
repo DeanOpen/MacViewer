@@ -76,6 +76,18 @@ struct MCPClientScaleTests {
         scales.record(-2, for: second)
         #expect(scales.scale(for: first) == 1.0 && scales.scale(for: second) == 1.0)
     }
+
+    @Test("Huge agent coordinates are clamped, never trap, after a downscaled screenshot")
+    func hugeCoordinatesClamp() {
+        var scales = MCPClientScale()
+        let client = UUID()
+        scales.record(320.0 / 1920.0, for: client)
+        let far = scales.point(x: 2_000_000_000_000_000_000, y: -2_000_000_000_000_000_000,
+                               imageWidth: 1920, imageHeight: 1080, session: client)
+        #expect(far.x == 1919 && far.y == 0)
+        let extreme = scales.point(x: .max, y: .min, imageWidth: 1920, imageHeight: 1080, session: client)
+        #expect(extreme.x == 1919 && extreme.y == 0)
+    }
 }
 
 struct MCPWheelAnchorTests {

@@ -11,6 +11,8 @@ public enum ModernScreenMessageError: Error, Equatable, LocalizedError {
     case unsupportedColorMode
     case sequenceMismatch(expected: Int64, received: Int32)
     case decompressedLengthMismatch(expected: Int, received: Int)
+    /// The Zstd pixel stream itself is corrupt, truncated or too large.
+    case invalidCompressedPixels
     case cacheMiss(Int32)
     case cacheBudgetExceeded
     case invalidJPEG
@@ -27,6 +29,7 @@ public enum ModernScreenMessageError: Error, Equatable, LocalizedError {
         case .unsupportedColorMode: "The Windows screen color mode is not supported."
         case .sequenceMismatch: "Windows screen updates arrived out of order. Reconnect to refresh the screen."
         case .decompressedLengthMismatch: "The Windows screen update has an invalid pixel count."
+        case .invalidCompressedPixels: "Windows sent a screen update that could not be decompressed."
         case .cacheMiss: "A Windows screen update refers to a missing image tile."
         case .cacheBudgetExceeded: "The Windows screen image cache is full."
         case .invalidJPEG, .unsupportedJPEG: "Windows sent a screen image that could not be decoded."

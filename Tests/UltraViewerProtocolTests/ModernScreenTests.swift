@@ -447,6 +447,36 @@ private func solidJPEG(width: Int, height: Int) -> Data {
     #expect(UltraViewerRelaySession.Failure.lookupRejected(42).errorDescription?.contains("code 42") == true)
 }
 
+@Test func modernCorruptPixelStreamIsAMalformedUpdateNotAFatalError() throws {
+    // A corrupt Zstd body must surface as ModernScreenMessageError, which the
+    // session answers with a screen refresh instead of ending the connection.
+    var parts = screenParts(rectangles: [0, 0, 2, 1], pixels: screenWords([0x7c00, 0x03e0]))
+    parts[2] = Data([0x28, 0xb5, 0x2f, 0xfd, 0xff, 0xff, 0xff, 0xff])
+    let corrupt = try ModernScreenFrameMessage.decode(parts: parts)
+    #expect(throws: ModernScreenMessageError.invalidCompressedPixels) {
+        try ModernScreenRenderer.decompressMainPixels(corrupt)
+    }
+    let renderer = try ModernScreenRenderer(width: 2, height: 1, displayColors: 0, lastFrameNumber: 0)
+    let initial = renderer.bitmap
+    #expect(throws: ModernScreenMessageError.invalidCompressedPixels) { try renderer.apply(corrupt) }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
+    // The inline decoder recovers: the next good frame still applies.
+    let good = try ModernScreenFrameMessage.decode(parts: screenParts(
+        rectangles: [0, 0, 2, 1], pixels: screenWords([0x7c00, 0x03e0])))
+    try renderer.apply(good)
+    #expect(renderer.lastFrameNumber == 1)
+}
+
+@Test func modernDecompressHelperStopsAtTheExpectedSize() throws {
+    // Twice the declared pixels: rejected at the known size, not after
+    // expanding toward the general decompression budget.
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        rectangles: [0, 0, 2, 1], pixels: screenWords([0x7c00, 0x03e0, 0x001f, 0x7fff])))
+    #expect(throws: ModernScreenMessageError.invalidCompressedPixels) {
+        try ModernScreenRenderer.decompressMainPixels(message)
+    }
+}
+
 @Test func modernPreDecodedAtlasMatchesInlineApply() throws {
     let message = try ModernScreenFrameMessage.decode(parts: screenParts(
         jpeg: screenJPEGFixture, auxiliary: [0, 0, 3, 1, 3, 0, 1, 1]))
