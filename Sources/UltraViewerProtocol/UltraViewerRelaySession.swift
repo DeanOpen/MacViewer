@@ -917,15 +917,17 @@ public actor UltraViewerRelaySession {
             let decodingStarted = DispatchTime.now().uptimeNanoseconds
             do {
                 // Cheap parsing stays on the actor; the zstd expansion (up to the
-                // configured decompressed budget) runs off-actor so input sends
-                // and lifecycle events are not queued behind it. The peer loop
-                // awaits this call, so at most one frame is in flight.
+                // configured decompressed budget) and the JPEG atlas decode run
+                // off-actor so input sends and lifecycle events are not queued
+                // behind them. The peer loop awaits this call, so at most one
+                // frame is in flight.
                 let message = try ModernScreenFrameMessage.decode(parts: parts)
                 let limits = decodingRenderer.limits
                 let dictionary = screenDictionary
-                let rawPixels = try await Task.detached(priority: .userInitiated) {
-                    try ModernScreenRenderer.decompressMainPixels(message, limits: limits,
-                                                                 dictionary: dictionary)
+                let (rawPixels, atlas) = try await Task.detached(priority: .userInitiated) {
+                    (try ModernScreenRenderer.decompressMainPixels(message, limits: limits,
+                                                                  dictionary: dictionary),
+                     ModernScreenRenderer.decodeAuxiliaryAtlas(message, limits: limits))
                 }.value
                 // A refresh/re-init may have replaced the renderer or advanced
                 // the session while decompression ran. Never apply stale pixels
@@ -933,7 +935,7 @@ public actor UltraViewerRelaySession {
                 guard token == generation, phase == .active,
                       let renderer, renderer === decodingRenderer else { return }
                 let skippedBefore = renderer.skippedAtlases
-                let bitmap = try renderer.apply(message, rawPixels: rawPixels)
+                let bitmap = try renderer.apply(message, rawPixels: rawPixels, atlas: atlas)
                 let elapsed = DispatchTime.now().uptimeNanoseconds - decodingStarted
                 diagnostics.decodeNanoseconds += elapsed
                 diagnostics.maximumDecodeNanoseconds = max(diagnostics.maximumDecodeNanoseconds, elapsed)

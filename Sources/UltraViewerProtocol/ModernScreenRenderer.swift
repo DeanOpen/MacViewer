@@ -152,11 +152,13 @@ public final class ModernScreenRenderer {
     }
 
     /// Same pipeline as `apply(_:)`, but accepts the command-1 main pixels
-    /// already decompressed by `decompressMainPixels` on another executor. The
-    /// sequence/cache/scroll semantics are identical; passing nil behaves
-    /// exactly like the single-argument call.
+    /// already decompressed by `decompressMainPixels`, and the auxiliary atlas
+    /// already decoded by `decodeAuxiliaryAtlas`, on another executor. The
+    /// sequence/cache/scroll semantics and error order are identical; passing
+    /// nil for either behaves exactly like the single-argument call.
     @discardableResult
-    public func apply(_ message: ModernScreenFrameMessage, rawPixels suppliedPixels: Data?) throws -> ModernScreenBitmap {
+    public func apply(_ message: ModernScreenFrameMessage, rawPixels suppliedPixels: Data?,
+                      atlas suppliedAtlas: Result<AuxiliaryAtlas, Error>? = nil) throws -> ModernScreenBitmap {
         let expectedSequence = Int64(lastFrameNumber) + 1
         guard Int64(message.frameNumber) == expectedSequence else {
             throw ModernScreenMessageError.sequenceMismatch(expected: expectedSequence, received: message.frameNumber)
@@ -201,7 +203,10 @@ public final class ModernScreenRenderer {
 
         // IL_0512..0886: JPEG atlas tiles write full color directly to main.
         if !message.auxiliaryRectangles.isEmpty {
-            let atlas = try decodeAuxiliaryJPEG(message.auxiliaryJPEG)
+            // A supplied decode result (or its error) is used at the same point
+            // in the pipeline as the inline decode, so failures stay atomic.
+            let atlas = try suppliedAtlas?.get()
+                ?? Self.decodeAuxiliaryJPEG(message.auxiliaryJPEG, limits: limits)
             let skippedBefore = skippedAtlases
             try applyAuxiliary(atlas, rectangles: message.auxiliaryRectangles, to: &next)
             if skippedAtlases != skippedBefore { dumpSkippedAtlas(message) }
@@ -391,13 +396,25 @@ public final class ModernScreenRenderer {
         return result
     }
 
-    private struct AuxiliaryAtlas {
+    /// A decoded auxiliary JPEG atlas. Opaque outside this module.
+    public struct AuxiliaryAtlas: Sendable {
         let width: Int
         let height: Int
         let pixels: Data // BGRA32, top-down; physical native rows are addressed in reverse
     }
 
-    private func decodeAuxiliaryJPEG(_ jpeg: Data) throws -> AuxiliaryAtlas {
+    /// Decodes the frame's auxiliary JPEG atlas without touching renderer
+    /// state, so it can run off the session actor next to
+    /// `decompressMainPixels`. Returns nil when the frame draws no atlas
+    /// tiles. A decode failure is returned, not thrown: `apply` rethrows it at
+    /// the same pipeline step as the inline path.
+    public static func decodeAuxiliaryAtlas(_ message: ModernScreenFrameMessage,
+                                            limits: ModernScreenLimits = .init()) -> Result<AuxiliaryAtlas, Error>? {
+        guard !message.auxiliaryRectangles.isEmpty else { return nil }
+        return Result { try decodeAuxiliaryJPEG(message.auxiliaryJPEG, limits: limits) }
+    }
+
+    private static func decodeAuxiliaryJPEG(_ jpeg: Data, limits: ModernScreenLimits) throws -> AuxiliaryAtlas {
         guard jpeg.count <= limits.maximumPayloadBytes,
               let source = CGImageSourceCreateWithData(jpeg as CFData,
                 [kCGImageSourceShouldCache: false] as CFDictionary),

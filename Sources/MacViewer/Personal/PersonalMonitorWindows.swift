@@ -156,7 +156,7 @@ final class PersonalMonitorWindows: NSObject, NSWindowDelegate {
             let previousRegion = presentation.region
             presentation.show(image: model.frame?.image, info: model.remoteInfo)
             if previousRegion != nil, previousRegion != presentation.region { model.releaseRemoteInput() }
-            presentation.showCursor(model.showRemoteCursor ? cursor : nil, info: model.remoteInfo)
+            presentation.showCursor(model.drawsRemoteCursor ? cursor : nil, info: model.remoteInfo)
         }
     }
 
@@ -164,7 +164,7 @@ final class PersonalMonitorWindows: NSObject, NSWindowDelegate {
         cursor = snapshot
         guard !presentations.isEmpty else { return }
         for presentation in presentations.values {
-            presentation.showCursor(model?.showRemoteCursor == true ? snapshot : nil, info: model?.remoteInfo)
+            presentation.showCursor(model?.drawsRemoteCursor == true ? snapshot : nil, info: model?.remoteInfo)
         }
     }
 

@@ -36,6 +36,9 @@ struct RemoteScreenView: NSViewRepresentable {
     /// forwarding the chord to Windows. The owner validates the index.
     let onSessionDigit: ((Int) -> Void)?
     let onInput: (RemoteInput) -> Void
+    /// Draw the remote cursor shape at the local mouse and hide the Mac arrow
+    /// over the remote image, instead of waiting for the next frame.
+    var localPointer = false
 
     func makeNSView(context: Context) -> RemoteScreenNSView {
         RemoteScreenNSView(frame: .zero)
@@ -50,6 +53,7 @@ struct RemoteScreenView: NSViewRepresentable {
         view.localPanEnabled = localPanEnabled
         view.onSessionDigit = onSessionDigit
         view.onInput = onInput
+        view.localPointer = localPointer
         view.needsDisplay = true
         // Deliberately no focus claim here: updateNSView runs on unrelated
         // SwiftUI updates, and stealing the keyboard from a toolbar button,
@@ -66,6 +70,19 @@ final class RemoteScreenNSView: NSView {
     var smoothScaling = true
     var scrollSensitivity = 1.0
     var localPanEnabled = false
+    var localPointer = false {
+        didSet {
+            guard oldValue != localPointer else { return }
+            if !localPointer { localPointerPoint = nil }
+            window?.invalidateCursorRects(for: self)
+            needsDisplay = true
+        }
+    }
+    /// Last local mouse position over the image, in image pixels.
+    private var localPointerPoint: CGPoint?
+    private var cursorRectsImageRect: NSRect = .zero
+    private static let invisibleCursor = NSCursor(
+        image: NSImage(size: NSSize(width: 1, height: 1)), hotSpot: .zero)
     var inputEnabled = false {
         didSet {
             if oldValue && !inputEnabled {
@@ -186,10 +203,28 @@ final class RemoteScreenNSView: NSView {
         layer?.contents = displayImage
         updateRemoteCursor()
         CATransaction.commit()
+        if localPointer, imageRect != cursorRectsImageRect {
+            window?.invalidateCursorRects(for: self)
+        }
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        cursorRectsImageRect = imageRect
+        guard localPointer, !cursorRectsImageRect.isEmpty else { return }
+        addCursorRect(cursorRectsImageRect, cursor: Self.invisibleCursor)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        guard localPointer, localPointerPoint != nil else { return }
+        localPointerPoint = nil
+        needsDisplay = true
     }
 
     private func updateRemoteCursor() {
-        guard let image, let cursor = remoteCursor, let position = cursor.position,
+        guard let image, let cursor = remoteCursor,
+              let position = (localPointer ? localPointerPoint : nil) ?? cursor.position,
               position.x >= 0, position.y >= 0,
               position.x < CGFloat(image.width), position.y < CGFloat(image.height) else {
             cursorLayer.isHidden = true; return
@@ -209,7 +244,7 @@ final class RemoteScreenNSView: NSView {
         if let pointerTrackingArea { removeTrackingArea(pointerTrackingArea) }
         let area = NSTrackingArea(
             rect: .zero,
-            options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect],
+            options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
             owner: self,
             userInfo: nil
         )
@@ -384,7 +419,24 @@ final class RemoteScreenNSView: NSView {
     }
 
     private func sendMovement(_ event: NSEvent) {
-        guard inputEnabled, let point = remotePoint(for: event) else { return }
+        guard inputEnabled, let point = remotePoint(for: event) else {
+            if localPointer, localPointerPoint != nil {
+                localPointerPoint = nil
+                needsDisplay = true
+            }
+            return
+        }
+        if localPointer, let image {
+            // Exact (unrounded) position so the drawn pointer tracks the Mac mouse.
+            let local = convert(event.locationInWindow, from: nil)
+            let rect = imageRect
+            localPointerPoint = CGPoint(x: (local.x - rect.minX) / rect.width * CGFloat(image.width),
+                                        y: (local.y - rect.minY) / rect.height * CGFloat(image.height))
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            updateRemoteCursor()
+            CATransaction.commit()
+        }
         onInput?(.pointerMoved(x: point.x, y: point.y))
     }
 

@@ -414,6 +414,7 @@ struct RemoteScreenViewport: View {
     let onInput: (RemoteInput) -> Void
     @Environment(\.displayScale) private var backingScale
     @AppStorage(PersonalDisplayScale.pointSizedKey) private var pointSized = true // PERSONAL-HOOK: true Actual size.
+    @AppStorage(ConnectionModel.localPointerKey) private var localPointer = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -435,7 +436,8 @@ struct RemoteScreenViewport: View {
         RemoteScreenView(feed: feed, smoothScaling: smoothScaling,
                          scrollSensitivity: scrollSensitivity, inputEnabled: inputEnabled,
                          localPanEnabled: displayScale == .actualSize,
-                         onSessionDigit: onSessionDigit, onInput: onInput)
+                         onSessionDigit: onSessionDigit, onInput: onInput,
+                         localPointer: localPointer && inputEnabled)
     }
 }
 

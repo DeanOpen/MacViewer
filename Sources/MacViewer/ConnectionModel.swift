@@ -36,6 +36,7 @@ final class ConnectionModel: ObservableObject {
     static let computerAudioKey = "MacViewer.computerAudio"
     /// Persisted remote-cursor overlay preference; on when no value is stored.
     static let showRemoteCursorKey = "MacViewer.showRemoteCursor"
+    static let localPointerKey = "MacViewer.localPointer"
     private static let recentPartnersKey = "MacViewer.recentPartners"
     private static let partnerNamesKey = "MacViewer.partnerNames"
 
@@ -104,6 +105,11 @@ final class ConnectionModel: ObservableObject {
     @Published private(set) var computerAudioEnabled = false
     @Published private(set) var isChangingAudio = false
     @Published private(set) var showRemoteCursor = true
+    /// Draws the remote cursor shape at the local mouse position while in
+    /// control, so the pointer does not wait for a frame round trip.
+    @Published private(set) var localPointer = false
+    /// Every screen view (main and per-monitor windows) needs the cursor shape.
+    var drawsRemoteCursor: Bool { showRemoteCursor || localPointer }
     /// Latest round trip to the other computer, or nil before the first ping.
     @Published private(set) var pingMilliseconds: Int?
     /// Mac shortcuts reach the other computer with Control (⌘C → Ctrl+C).
@@ -147,9 +153,11 @@ final class ConnectionModel: ObservableObject {
         self.audioPlayer = audioPlayer ?? RemoteAudioPlayer(defaults: defaults)
         self.inputBufferCapacity = inputBufferCapacity
         defaults.register(defaults: [Self.rememberPartnersKey: true, Self.rememberPasswordKey: true,
-                                      Self.showRemoteCursorKey: true])
+                                      Self.showRemoteCursorKey: true,
+                                      Self.localPointerKey: false])
         rememberPassword = defaults.bool(forKey: Self.rememberPasswordKey) && PersonalPrivacy.savesPasswords // PERSONAL-HOOK
         showRemoteCursor = defaults.bool(forKey: Self.showRemoteCursorKey) && PersonalPrivacy.showsRemoteCursor // PERSONAL-HOOK
+        localPointer = defaults.bool(forKey: Self.localPointerKey)
         recentPartners = defaults.bool(forKey: Self.rememberPartnersKey)
             ? Array((defaults.stringArray(forKey: Self.recentPartnersKey) ?? []).prefix(PersonalComputerHistory.limit)) // PERSONAL-HOOK
             : []
@@ -336,7 +344,27 @@ final class ConnectionModel: ObservableObject {
     // PERSONAL-HOOK: detached monitors already translate into canvas pixels.
     func sendCanvasInput(_ input: RemoteInput) {
         guard phase == .connected, controlEnabled else { return }
-        enqueueInput(swapCommandControl ? input.sendingCommandAsControl() : input)
+        let mapped = swapCommandControl ? input.sendingCommandAsControl() : input
+        if heldForPaste != nil { heldForPaste?.append(mapped); return }
+        if mapped.isPastePress, tools.mayHaveUnsentClipboard {
+            // The clipboard poll runs every 0.5 s and the keys go at once, so a
+            // quick copy-then-paste could paste the old text on Windows. Send
+            // the new text first and hold this and later input until it is out.
+            heldForPaste = [mapped]
+            let hold = UUID()
+            pasteHold = hold
+            Task { [weak self] in
+                await self?.tools.pollClipboardOnce()
+                self?.releaseHeldPaste(hold)
+            }
+            // A stalled send must not freeze the keyboard: paste anyway.
+            Task { [weak self] in
+                try? await Task.sleep(seconds: 1)
+                self?.releaseHeldPaste(hold)
+            }
+            return
+        }
+        enqueueInput(mapped)
     }
 
     func setSwapCommandControl(_ enabled: Bool) {
@@ -405,7 +433,14 @@ final class ConnectionModel: ObservableObject {
         showRemoteCursor = enabled
         defaults.set(enabled, forKey: Self.showRemoteCursorKey)
         updateRemoteCursor()
-        sendCommands([RemoteControlCommands.cursorPositions(enabled: enabled)], requiresControl: false)
+        sendCommands([RemoteControlCommands.cursorPositions(enabled: enabled || localPointer)], requiresControl: false)
+    }
+
+    func setLocalPointer(_ enabled: Bool) {
+        localPointer = enabled
+        defaults.set(enabled, forKey: Self.localPointerKey)
+        updateRemoteCursor()
+        sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor || enabled)], requiresControl: false)
     }
 
     func setComputerAudioEnabled(_ enabled: Bool) {
@@ -543,7 +578,7 @@ final class ConnectionModel: ObservableObject {
     private func updateRemoteCursor() {
         // PERSONAL-HOOK: each monitor projects the original cursor independently.
         monitorWindows.refreshCursor(cursorPresenter.snapshot)
-        guard showRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
+        guard drawsRemoteCursor, phase == .connected, displayedFrame != nil, let info = remoteInfo else {
             remoteCursor = nil
             return
         }
@@ -632,7 +667,7 @@ final class ConnectionModel: ObservableObject {
             // Start in control when the partner allows it; View only stays one click away.
             if info.allowsRemoteInput { controlEnabled = true }
             if controlEnabled { setWallpaperVisible(false) } // PERSONAL-HOOK: remote wallpaper always off.
-            sendCommands([RemoteControlCommands.cursorPositions(enabled: showRemoteCursor)], requiresControl: false)
+            sendCommands([RemoteControlCommands.cursorPositions(enabled: drawsRemoteCursor)], requiresControl: false)
             let token = generation
             tools.activate(sendChat: { [weak self] text in
                 guard let self, generation == token, phase == .connected else { throw CancellationError() }
@@ -838,7 +873,26 @@ final class ConnectionModel: ObservableObject {
         }
     }
 
+    /// Input waiting for a just-copied clipboard to be sent before a paste.
+    private var heldForPaste: [RemoteInput]?
+    /// Identifies the current hold, so an older paste's timer cannot release it.
+    private var pasteHold: UUID?
+
+    private func releaseHeldPaste(_ hold: UUID) {
+        guard pasteHold == hold, let held = heldForPaste else { return }
+        heldForPaste = nil
+        pasteHold = nil
+        guard phase == .connected else { return }
+        for input in held { enqueueInput(input) }
+    }
+
     private func enqueueInput(_ input: RemoteInput) {
+        // A release must follow the held paste, never overtake it: otherwise
+        // the paste keys arrive after the release and stay down on Windows.
+        if heldForPaste != nil {
+            heldForPaste?.append(input)
+            return
+        }
         guard let buffer = inputBuffer, !buffer.isFinished else { return }
         do { try buffer.enqueue(input) }
         catch {
@@ -873,6 +927,8 @@ final class ConnectionModel: ObservableObject {
         inputBuffer?.finish()
         inputBuffer = nil
         inputOverflow = nil
+        heldForPaste = nil
+        pasteHold = nil
         inputTask?.cancel()
         inputTask = nil
     }

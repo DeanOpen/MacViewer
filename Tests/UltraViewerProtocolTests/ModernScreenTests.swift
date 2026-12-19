@@ -476,3 +476,44 @@ private func solidJPEG(width: Int, height: Int) -> Data {
         try ModernScreenRenderer.decompressMainPixels(message)
     }
 }
+
+@Test func modernPreDecodedAtlasMatchesInlineApply() throws {
+    let message = try ModernScreenFrameMessage.decode(parts: screenParts(
+        jpeg: screenJPEGFixture, auxiliary: [0, 0, 3, 1, 3, 0, 1, 1]))
+    let inline = try ModernScreenRenderer(width: 4, height: 1, tileSize: 1, displayColors: 0, lastFrameNumber: 0)
+    let offActor = try ModernScreenRenderer(width: 4, height: 1, tileSize: 1, displayColors: 0, lastFrameNumber: 0)
+    let atlas = try #require(ModernScreenRenderer.decodeAuxiliaryAtlas(message, limits: offActor.limits))
+    let pixels = try ModernScreenRenderer.decompressMainPixels(message)
+    #expect(try offActor.apply(message, rawPixels: pixels, atlas: atlas) == inline.apply(message))
+    #expect(offActor.bitmap == inline.bitmap)
+    #expect(offActor.lastFrameNumber == inline.lastFrameNumber)
+    // A frame without atlas tiles needs no decode at all.
+    let plain = try ModernScreenFrameMessage.decode(parts: screenParts(sequence: 2))
+    #expect(ModernScreenRenderer.decodeAuxiliaryAtlas(plain) == nil)
+}
+
+@Test func modernPreDecodedAtlasFailuresKeepInlineOrderAndAtomicity() throws {
+    let renderer = try ModernScreenRenderer(width: 2, height: 1, displayColors: 0, lastFrameNumber: 0)
+    let initial = renderer.bitmap
+    let invalid = try ModernScreenFrameMessage.decode(parts: screenParts(jpeg: Data([1, 2, 3]), auxiliary: [0, 0, 1, 1]))
+    let failed = try #require(ModernScreenRenderer.decodeAuxiliaryAtlas(invalid))
+    #expect(throws: ModernScreenMessageError.invalidJPEG) {
+        try renderer.apply(invalid, rawPixels: nil, atlas: failed)
+    }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
+    // Earlier pipeline steps still fail first, exactly like the inline path.
+    let cacheMissFirst = try ModernScreenFrameMessage.decode(parts: screenParts(
+        jpeg: Data([1, 2, 3]), auxiliary: [0, 0, 1, 1], references: screenWords([0, 0]) + screenLong(99)))
+    #expect(throws: ModernScreenMessageError.cacheMiss(99)) { try renderer.apply(cacheMissFirst) }
+    #expect(throws: ModernScreenMessageError.cacheMiss(99)) {
+        try renderer.apply(cacheMissFirst, rawPixels: nil,
+                           atlas: ModernScreenRenderer.decodeAuxiliaryAtlas(cacheMissFirst))
+    }
+    let wrongSequence = try ModernScreenFrameMessage.decode(parts: screenParts(
+        sequence: 2, jpeg: Data([1, 2, 3]), auxiliary: [0, 0, 1, 1]))
+    #expect(throws: ModernScreenMessageError.sequenceMismatch(expected: 1, received: 2)) {
+        try renderer.apply(wrongSequence, rawPixels: nil,
+                           atlas: ModernScreenRenderer.decodeAuxiliaryAtlas(wrongSequence))
+    }
+    #expect(renderer.bitmap == initial && renderer.lastFrameNumber == 0)
+}
