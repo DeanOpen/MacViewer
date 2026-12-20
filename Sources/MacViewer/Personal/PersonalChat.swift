@@ -40,7 +40,10 @@ struct PersonalQuickRepliesBar: View {
 
     var body: some View {
         Group { if !replies.isEmpty { bar } }
-            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+            // didChangeNotification can be posted off the main thread; deliver
+            // on main so the @MainActor-isolated closure is safe.
+            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+                .receive(on: RunLoop.main)) { _ in
                 let current = PersonalQuickReplies.load()
                 if current != replies { replies = current }
             }

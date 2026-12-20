@@ -175,6 +175,8 @@ claude mcp add --scope user macviewer -- /Applications/MacViewer.app/Contents/Ma
 
 - Mặc định tính năng này tắt. Mọi thứ chỉ diễn ra trên máy Mac: công cụ trao đổi
   với ứng dụng qua socket cục bộ mà chỉ tài khoản của bạn mở được.
+- Công cụ không tự mở MacViewer; đặt `MACVIEWER_MCP_LAUNCH_APP=1` trong môi trường
+  của MCP server nếu bạn muốn nó tự khởi động ứng dụng khi cần.
 - Trợ lý chỉ dùng được chuột, bàn phím khi bạn bật **Điều khiển**. Muốn trợ lý tự
   kết nối hoặc ngắt kết nối thì phải bật quyền riêng cho việc đó.
 - Trợ lý chỉ xem được màn hình, đọc chat và đọc clipboard khi bạn cho phép xem màn hình;

@@ -179,6 +179,8 @@ Tools: `session_status`, `screenshot`, `click`, `move_mouse`, `drag`, `scroll`,
 
 - AI agents are off by default. Everything stays on this Mac: the helper talks to
   the app over a local socket that only your user account can open.
+- The helper does not open MacViewer by itself; set `MACVIEWER_MCP_LAUNCH_APP=1`
+  in the MCP server environment if you want it to launch the app when needed.
 - Agents can use the mouse and keyboard only while **Control** is on. Starting or
   ending connections needs its own permission.
 - Agents can see the screen, read chat and read the clipboard only while screen
