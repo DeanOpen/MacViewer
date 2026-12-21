@@ -26,7 +26,7 @@ Severity: **P0** breaks a core workflow, **P1** major quality/usability, **P2** 
 
 | ID | Sev | Finding | Solution / status |
 | --- | --- | --- | --- |
-| F1 | P0 | Host frame rate was hard-capped: a fixed 250 ms sleep after every viewer ACK limited a session to ~2–2.8 fps, worse with more displays. | ACK-driven pacing (0.04 s after a sent frame, 0.25 s for identical frames); one frame in flight remains the backpressure. ✅ #11 |
+| F1 | P0 | Host frame rate was hard-capped: a fixed 250 ms sleep after every viewer ACK limited a session to ~2–2.8 fps, worse with more displays. | ACK-driven pacing (0.04 s after a sent frame, 0.25 s for identical frames); ✅ #11. Since 0.3.37 up to four small frames (256 KB) are in flight, because one per round trip still meant 2–4 fps over a 90 ms relay, and input brings the next capture forward |
 | F2 | P1 | Retina density was never detected: `CGDisplayPixelsWide/High` report the mode's *point* size (1728×1117 for a 3456×2234 panel), so backing scale was always 1. | Read `NSScreen.backingScaleFactor` (display-mode and CoreGraphics fallbacks); pure helper + tests. ✅ #11 |
 | F3 | P1 | Shared canvas was forced into 16:9 boxes: three 1080p displays became 1280×720 each; a portrait display became 607×1080. | Shape-agnostic pixel budget: 2,073,600 px for one display, 8,294,400 px for several; `scale = min(1, sqrt(budget/area))`, never upscale. ✅ #10 |
 | F4 | P1 | Unplugging a display, display sleep or a transient capture failure ended the Windows session. | Transient capture errors retry with backoff; screen-recording loss and a disconnected selected display still end sharing as documented. Power assertion while streaming is still open. ✅ #11 (partial) / ⬜ power assertion |

@@ -147,10 +147,13 @@ public actor UltraViewerHostSession {
     private var nextSequence = HostedScreenMessage.firstFrameNumber
     private let pacing = HostCapturePacing.standard
     private let frameEncoder = HostedFrameEncoder()
-    /// At most one frame may be encoding or in flight; a capture that arrives
-    /// while the previous frame is still encoding is discarded.
-    private var encodingFrame = false
-    private var waitingForAck = false
+    /// One frame at a time is encoded and written, so frames keep their order.
+    /// The next capture starts only after that.
+    private var sendingFrame = false
+    private var frameWindow = HostFrameWindow()
+    private var lastCaptureRequest: UInt64 = 0
+    private var captureDue: UInt64?
+    private var lastInput: UInt64?
     private var lastViewerActivity: UInt64 = 0
     private var captureTicket: UUID?
     /// One coalesced pointer move waiting for the next delivery slot. A burst
@@ -168,7 +171,7 @@ public actor UltraViewerHostSession {
         guard !configuration.registration.usesProxy else { throw Failure.relayUnavailable }
         self.configuration = configuration
         diagnostics = Diagnostics(); running = true
-        encodingFrame = false
+        sendingFrame = false
         let token = UUID(); generation = token
         // The host UI consumer can stall (permission prompt, modal file panel,
         // hot-plug). Realtime events are dropped under that pressure, so the
@@ -207,15 +210,15 @@ public actor UltraViewerHostSession {
     public func submitFrame(_ frame: HostedScreenFrame, ticket: UUID) async throws {
         guard peerPhase == .streaming, captureTicket == ticket else { return }
         captureTicket = nil
-        guard !encodingFrame else {
-            // The previous capture is still encoding; its ack will schedule the
-            // next capture. Dropping this stale frame keeps one frame in flight.
+        guard !sendingFrame else {
+            // The previous frame is still being sent and schedules the next
+            // capture when it is done.
             diagnostics.droppedFramesWhileEncoding += 1
             return
         }
         if let previous = lastFrame, previous.hasSameLayout(as: frame),
            previous.rgb555BottomUp == frame.rgb555BottomUp {
-            scheduleCapture(after: pacing.delay(afterFrameChanged: false))
+            scheduleCapture(after: unchangedDelay())
             return
         }
         try await sendFrame(frame)
@@ -543,9 +546,9 @@ public actor UltraViewerHostSession {
             peerPhase = .streaming
             sessionToolsGate.didConnect(peer.request.id)
             try emit(.connected(peer.request))
-            if let frame = pendingFrame, !encodingFrame {
-                // A frame already in encode owns the pipeline; leave the pending
-                // frame for the encoder completion to send after it finishes.
+            if let frame = pendingFrame, !sendingFrame {
+                // A frame still being sent owns the pipeline and sends the
+                // pending frame when it finishes.
                 pendingFrame = nil
                 try await sendFrame(frame)
             }
@@ -555,12 +558,17 @@ public actor UltraViewerHostSession {
         if tag == "19" { await endViewer(reason: "The Windows computer disconnected."); return }
         if tag == "20" {
             try await send(HostedScreenMessage.keepaliveReply(), route: route)
-        } else if tag == "18", peerPhase == .streaming, waitingForAck {
-            waitingForAck = false; diagnostics.frameAcknowledgments += 1
-            armIdleViewerDeadline(token: generation, request: peer.request.id)
-            // The acknowledgment is the backpressure: the next capture starts as
-            // soon as the viewer has decoded the previous frame.
-            scheduleCapture(after: pacing.delay(afterFrameChanged: true))
+        } else if tag == "18", peerPhase == .streaming, frameWindow.acknowledged() {
+            diagnostics.frameAcknowledgments += 1
+            if frameWindow.isEmpty {
+                armIdleViewerDeadline(token: generation, request: peer.request.id)
+            } else {
+                armViewerDeadline(token: generation, request: peer.request.id,
+                                  seconds: HostViewerDeadline.seconds(forFrameBytes: frameWindow.bytes))
+            }
+            // The acknowledgment is the backpressure: it makes room for the next
+            // frame. A capture that is already scheduled keeps its time.
+            if captureDue == nil { scheduleCapture(after: changedDelay()) }
         } else if tag == "31", let quality = HostQualityPolicy.parse(payload) {
             // The canvas is always lossless RGB555, so there is no quality to
             // trade for speed. Never slow the capture down for a preset:
@@ -575,6 +583,7 @@ public actor UltraViewerHostSession {
             guard payload.count <= 4096 else { return }
             diagnostics.inputMessages += 1
             try deliverInput(session: peer.request.id, payload: payload)
+            captureSoonAfterInput()
         }
     }
 
@@ -593,7 +602,7 @@ public actor UltraViewerHostSession {
         controlRevision = UUID()
         pendingFrame = frame; lastFrame = nil
         if resetSequence { nextSequence = HostedScreenMessage.firstFrameNumber }
-        waitingForAck = false; captureTicket = nil; captureTimer?.cancel(); captureTimer = nil
+        frameWindow.reset(); captureTicket = nil; cancelCaptureTimer()
         try emit(.releaseInput)
         armViewerDeadline(token: token, request: approved.request.id, seconds: 20)
         try await send(initialization, route: approved.route)
@@ -614,7 +623,7 @@ public actor UltraViewerHostSession {
     }
 
     private func sendFrame(_ frame: HostedScreenFrame) async throws {
-        guard peerPhase == .streaming, !waitingForAck, !encodingFrame, let currentPeer = peer else { return }
+        guard peerPhase == .streaming, frameWindow.hasRoom, !sendingFrame, let currentPeer = peer else { return }
         if let old = lastFrame, !old.hasSameLayout(as: frame) {
             try await initialize(currentPeer, frame: frame, control: controlAllowed,
                                  resetSequence: HostFrameNumberPolicy.resetsSequence(for: .displayLayoutChange))
@@ -631,7 +640,7 @@ public actor UltraViewerHostSession {
                 fullFrameThreshold: 1) else {
                 // Pixels became identical between the fast path and here; keep
                 // the capture loop alive without sending anything.
-                scheduleCapture(after: pacing.delay(afterFrameChanged: false))
+                scheduleCapture(after: unchangedDelay())
                 return
             }
             region = changed
@@ -645,29 +654,25 @@ public actor UltraViewerHostSession {
         let token = generation
         let initializationToken = initializationID
         // Row reversal + Zstd run on the encoder actor, not on the session actor.
-        encodingFrame = true
+        sendingFrame = true
         let data: Data
         do {
             data = try await frameEncoder.encode(frame, region: region, sequence: sequence)
         } catch {
-            encodingFrame = false
+            if generation == token { sendingFrame = false }
             throw error
         }
-        encodingFrame = false
         // The viewer may have re-initialized, reconnected or departed while the
         // frame encoded. Drop the encoded bytes rather than committing a stale
         // sequence or ack state to the new initialization.
         guard running, generation == token else { return }
-        if peerPhase == .streaming, !waitingForAck, let pending = pendingFrame {
-            // A viewer re-initialization completed during the encode and its
-            // first frame was deferred because this encode owned the pipeline.
-            pendingFrame = nil
-            try await sendFrame(pending)
+        guard peerPhase == .streaming, peer?.request.id == peerID,
+              initializationID == initializationToken else {
+            sendingFrame = false
+            try await sendPendingFrame()
             return
         }
-        guard peerPhase == .streaming, peer?.request.id == peerID,
-              initializationID == initializationToken else { return }
-        nextSequence += 1; waitingForAck = true; lastFrame = frame
+        nextSequence += 1; frameWindow.sent(bytes: data.count); lastFrame = frame
         diagnostics.framesSent += 1
         if region.isFull {
             diagnostics.fullFramesSent += 1
@@ -680,13 +685,65 @@ public actor UltraViewerHostSession {
         // A multi-megabyte frame needs more than the base deadline on a slow but
         // progressing uplink; never disconnect mid-frame.
         armViewerDeadline(token: token, request: peerID,
-                          seconds: HostViewerDeadline.seconds(forFrameBytes: data.count))
-        try await send(data, route: route)
+                          seconds: HostViewerDeadline.seconds(forFrameBytes: frameWindow.bytes))
+        do {
+            try await send(data, route: route)
+        } catch {
+            if generation == token { sendingFrame = false }
+            throw error
+        }
+        guard running, generation == token else { return }
+        sendingFrame = false
+        if pendingFrame != nil {
+            try await sendPendingFrame()
+        } else {
+            scheduleCapture(after: changedDelay())
+        }
+    }
+
+    /// The first frame of a new initialization that arrived while another
+    /// frame was still being encoded or written.
+    private func sendPendingFrame() async throws {
+        guard peerPhase == .streaming, let pending = pendingFrame else { return }
+        pendingFrame = nil
+        try await sendFrame(pending)
+    }
+
+    /// Captures start at most once per `changedFrameDelay`; the time spent
+    /// capturing, encoding and sending counts towards it.
+    private func changedDelay() -> TimeInterval {
+        pacing.delay(sinceLastCapture: Self.seconds(since: lastCaptureRequest))
+    }
+
+    /// A still screen is checked slowly, except just after input: the result of
+    /// a click or key must not wait for the idle interval.
+    private func unchangedDelay() -> TimeInterval {
+        pacing.unchangedDelay(sinceLastInput: lastInput.map(Self.seconds(since:)))
+    }
+
+    private static func seconds(since nanoseconds: UInt64) -> TimeInterval {
+        let now = DispatchTime.now().uptimeNanoseconds
+        return now > nanoseconds ? TimeInterval(now - nanoseconds) / 1_000_000_000 : 0
+    }
+
+    /// Brings an idle check forward. A capture that is due sooner keeps its
+    /// time, so a stream of pointer moves cannot postpone it.
+    private func captureSoonAfterInput() {
+        let now = DispatchTime.now().uptimeNanoseconds
+        lastInput = now
+        guard let captureDue, captureDue > now + UInt64(pacing.inputDelay * 1_000_000_000) else { return }
+        scheduleCapture(after: pacing.inputDelay)
+    }
+
+    private func cancelCaptureTimer() {
+        captureTimer?.cancel(); captureTimer = nil; captureDue = nil
     }
 
     private func scheduleCapture(after delay: TimeInterval) {
-        guard peerPhase == .streaming, !waitingForAck, captureTicket == nil, let id = peer?.request.id else { return }
+        guard peerPhase == .streaming, frameWindow.hasRoom, !sendingFrame, captureTicket == nil,
+              let id = peer?.request.id else { return }
         captureTimer?.cancel()
+        captureDue = DispatchTime.now().uptimeNanoseconds + UInt64(max(0, delay) * 1_000_000_000)
         let token = generation
         captureTimer = Task { [weak self] in
             do { try await Task.sleep(seconds: delay); await self?.requestCapture(token: token, session: id) } catch {}
@@ -694,8 +751,12 @@ public actor UltraViewerHostSession {
     }
 
     private func requestCapture(token: UUID, session: UUID) {
-        guard running, generation == token, peer?.request.id == session,
-              peerPhase == .streaming, !waitingForAck, captureTicket == nil else { return }
+        // A replaced timer may already be past its sleep.
+        guard !Task.isCancelled, running, generation == token, peer?.request.id == session,
+              peerPhase == .streaming, captureTicket == nil else { return }
+        captureDue = nil
+        guard frameWindow.hasRoom, !sendingFrame else { return }
+        lastCaptureRequest = DispatchTime.now().uptimeNanoseconds
         let ticket = UUID(); captureTicket = ticket
         do { try emit(.captureRequested(ticket)) } catch {}
     }
@@ -768,9 +829,9 @@ public actor UltraViewerHostSession {
         clipboardAllowed = false
         files.reset(); fileOutbox.removeAll(); fileSendRevision = UUID(); fileSending = false
         controlRevision = UUID(); initializationID = UUID()
-        waitingForAck = false; captureTicket = nil; pendingFrame = nil; lastFrame = nil
+        frameWindow.reset(); captureTicket = nil; pendingFrame = nil; lastFrame = nil; lastInput = nil
         cancelViewerDeadline()
-        captureTimer?.cancel(); captureTimer = nil
+        cancelCaptureTimer()
         cancelPendingPointerMove()
         droppedInputTracker.reset()
         try? emit(.releaseInput)
@@ -804,7 +865,27 @@ public actor UltraViewerHostSession {
         }
     }
 
+    // MARK: In-process viewer for tests
+
+    private var loopback: (@Sendable (Data) async throws -> Void)?
+
+    /// Runs the real peer state machine without servers: tests play the viewer.
+    func startLoopback(registration: ClientRegistration.Request,
+                       send: @escaping @Sendable (Data) async throws -> Void) -> AsyncThrowingStream<Event, any Swift.Error> {
+        configuration = Configuration(registration: registration)
+        running = true; generation = UUID(); loopback = send
+        let pair = AsyncThrowingStream<Event, any Swift.Error>.makeStream(bufferingPolicy: .bufferingOldest(256))
+        events = pair.continuation
+        return pair.stream
+    }
+
+    func receiveLoopback(_ payload: Data) async throws {
+        guard running else { return }
+        try await consumePeer(payload, route: Route(address: RelayIPv4Address("127.0.0.1"), port: 1), token: generation)
+    }
+
     private func send(_ payload: Data, route: Route) async throws {
+        if let loopback { try await loopback(payload); return }
         guard let relay else { throw Failure.notConnected }
         try await relay.send(RelayEnvelope.forward(address: route.address, port: route.port,
                                                     formatFlag: false, payload: payload).encode())
@@ -867,7 +948,9 @@ public actor UltraViewerHostSession {
     }
 
     private func schedulePointerMoveFlush() {
-        pointerMoveFlushTask?.cancel()
+        // Throttle, never debounce: restarting the timer on every move held the
+        // pointer back for as long as the mouse kept moving.
+        guard pointerMoveFlushTask == nil else { return }
         let token = generation
         pointerMoveFlushTask = Task { [weak self] in
             do { try await Task.sleep(seconds: HostInputCoalescing.pointerMoveFlushDelay) } catch { return }
@@ -906,7 +989,7 @@ public actor UltraViewerHostSession {
         registrationDeadline?.cancel(); registrationDeadline = nil
         relayDeadline?.cancel(); relayDeadline = nil
         cancelViewerDeadline()
-        captureTimer?.cancel(); captureTimer = nil
+        cancelCaptureTimer()
         cancelPendingPointerMove()
         droppedInputTracker.reset()
         controlAllowed = false; peer = nil; peerPhase = .none
@@ -914,7 +997,7 @@ public actor UltraViewerHostSession {
         sideSwitch.reset()
         clipboardAllowed = false
         files.reset(); fileOutbox.removeAll(); fileSendRevision = UUID(); fileSending = false
-        pendingFrame = nil; lastFrame = nil; captureTicket = nil; waitingForAck = false
+        pendingFrame = nil; lastFrame = nil; captureTicket = nil; frameWindow.reset()
         configuration = nil; relayRequest = nil; relayAddress = nil
         defaultRelayAddresses = ""; defaultRelayHostnames = ""
         let command = self.command; self.command = nil
@@ -943,7 +1026,7 @@ public actor UltraViewerHostSession {
 }
 
 /// Delay between a viewer frame acknowledgment and the next host capture.
-/// Acknowledgment is the real backpressure (one frame in flight, no queue of
+/// Acknowledgment is the real backpressure (`HostFrameWindow`, no queue of
 /// stale frames), so these delays only keep the capture loop from spinning; they
 /// are not a fixed frame-rate limit. A pixel-identical capture waits longer
 /// before re-checking the screen so an idle desktop is not captured continuously.
@@ -962,6 +1045,22 @@ struct HostCapturePacing: Sendable, Equatable {
 
     func delay(afterFrameChanged changed: Bool) -> TimeInterval {
         changed ? changedFrameDelay : unchangedFrameDelay
+    }
+
+    /// How soon after input the screen is captured, and how often it is checked
+    /// while the result may still appear.
+    let inputDelay: TimeInterval = 0.03
+    private static let inputSettleTime: TimeInterval = 0.6
+
+    /// Keeps captures `changedFrameDelay` apart, with a short breather when a
+    /// capture and send already took longer.
+    func delay(sinceLastCapture elapsed: TimeInterval) -> TimeInterval {
+        min(changedFrameDelay, max(0.01, changedFrameDelay - elapsed))
+    }
+
+    func unchangedDelay(sinceLastInput elapsed: TimeInterval?) -> TimeInterval {
+        guard let elapsed, elapsed < Self.inputSettleTime else { return unchangedFrameDelay }
+        return min(changedFrameDelay, unchangedFrameDelay)
     }
 }
 
