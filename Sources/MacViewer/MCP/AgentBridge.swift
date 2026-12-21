@@ -61,6 +61,7 @@ final class AgentBridge: ObservableObject, MCPToolHost {
     private var approvalQueue = MCPApprovalQueue<MCPClientInfo>()
     private var actingTask: Task<Void, Never>?
     private var phaseObserver: AnyCancellable?
+    private var stopLatch = MCPStopLatch()
     /// Screenshot pixels per remote pixel, per MCP client session, because each
     /// client may request a different screenshot width.
     private var clientScales = MCPClientScale()
@@ -82,8 +83,9 @@ final class AgentBridge: ObservableObject, MCPToolHost {
         server.onClose = { [weak self] id in Task { @MainActor in self?.closed(id) } }
         phaseObserver = sessionList.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in
-                guard let self, !self.sessionList.hasActiveSession else { return }
-                self.isStoppedForSession = false
+                guard let self else { return }
+                self.stopLatch.sessionChanged(active: self.sessionList.hasActiveSession)
+                self.isStoppedForSession = self.stopLatch.isStopped
             }
         }
     }
@@ -142,7 +144,8 @@ final class AgentBridge: ObservableObject, MCPToolHost {
     func stopAgents() {
         server.disconnectAll()
         approvedThisRun = []
-        isStoppedForSession = model.isSessionActive
+        stopLatch.stop(sessionActive: model.isSessionActive)
+        isStoppedForSession = stopLatch.isStopped
         isActing = false
         cancelAllPendingApprovals()
         record(client: L("You"), tool: "stop", detail: L("Stopped all AI agents."), isError: false)

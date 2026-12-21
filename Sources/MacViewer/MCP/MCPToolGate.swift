@@ -78,6 +78,24 @@ struct MCPClientScale: Sendable {
     }
 }
 
+/// "Disconnect agents" keeps agents out until the user's remote session ends.
+/// Pressed with no session open it must still hold, through the next session,
+/// instead of lapsing at once and letting the agent reconnect and `connect`.
+struct MCPStopLatch: Equatable {
+    private(set) var isStopped = false
+    private var sawSession = false
+
+    mutating func stop(sessionActive: Bool) {
+        isStopped = true
+        sawSession = sessionActive
+    }
+
+    mutating func sessionChanged(active: Bool) {
+        guard isStopped else { return }
+        if active { sawSession = true } else if sawSession { self = MCPStopLatch() }
+    }
+}
+
 /// A mouse wheel without an explicit position must land under the remote
 /// pointer (or the middle of the shown screen), never at virtual-desktop (0,0).
 enum MCPWheelAnchor {

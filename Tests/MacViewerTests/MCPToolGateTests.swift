@@ -126,3 +126,30 @@ struct MCPApprovalQueueTests {
         #expect(queue.cancel { _ in true }.isEmpty)
     }
 }
+
+struct MCPStopLatchTests {
+    @Test("Stopping with no session open holds through the next session, then lapses when it ends")
+    func stopWithoutSession() {
+        var latch = MCPStopLatch()
+        latch.stop(sessionActive: false)
+        #expect(latch.isStopped)
+        latch.sessionChanged(active: false)   // unrelated idle change
+        #expect(latch.isStopped)
+        latch.sessionChanged(active: true)
+        #expect(latch.isStopped)
+        latch.sessionChanged(active: false)
+        #expect(!latch.isStopped)
+    }
+
+    @Test("Stopping during a session lapses when that session ends")
+    func stopDuringSession() {
+        var latch = MCPStopLatch()
+        latch.stop(sessionActive: true)
+        latch.sessionChanged(active: true)
+        #expect(latch.isStopped)
+        latch.sessionChanged(active: false)
+        #expect(!latch.isStopped)
+        latch.sessionChanged(active: true)
+        #expect(!latch.isStopped)
+    }
+}
