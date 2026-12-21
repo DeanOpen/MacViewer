@@ -53,16 +53,19 @@ final class Relay: @unchecked Sendable {
         return fd
     }
 
-    /// Opens MacViewer in the background if this helper lives inside its bundle.
-    static func launchApp() {
+    /// Opens MacViewer in the background if this helper lives inside its
+    /// bundle and the client opted in via MACVIEWER_MCP_LAUNCH_APP=1.
+    static func launchApp() -> Bool {
+        guard ProcessInfo.processInfo.environment["MACVIEWER_MCP_LAUNCH_APP"] == "1" else { return false }
         let executable = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().path
-        guard let range = executable.range(of: ".app/Contents/MacOS/") else { return }
+        guard let range = executable.range(of: ".app/Contents/MacOS/") else { return false }
         let app = String(executable[..<range.lowerBound]) + ".app"
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
         process.arguments = ["-g", app]
         try? process.run()
         process.waitUntilExit()
+        return true
     }
 
     private func sendToSocket(_ fd: Int32, _ line: String) -> Bool {
@@ -113,7 +116,7 @@ final class Relay: @unchecked Sendable {
 
     func start() {
         if let fd = Self.connectSocket() { lock.lock(); attach(fd); lock.unlock(); return }
-        Self.launchApp()
+        guard Self.launchApp() else { return }
         for _ in 0..<40 {
             usleep(250_000)
             if let fd = Self.connectSocket() { lock.lock(); attach(fd); lock.unlock(); return }

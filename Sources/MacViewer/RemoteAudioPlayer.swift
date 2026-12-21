@@ -48,13 +48,15 @@ final class RemoteAudioPlayer {
         self.defaults = defaults
         volumeObserver = NotificationCenter.default
             .publisher(for: UserDefaults.didChangeNotification, object: defaults)
-            .sink { [weak self] _ in
+            // Both notifications can be posted off the main thread, so the
+            // sink closures must stay nonisolated (@Sendable) and hop inside.
+            .sink { @Sendable [weak self] _ in
                 Task { @MainActor [weak self] in self?.applyVolume() }
             }
         applyVolume()
         configurationObserver = NotificationCenter.default
             .publisher(for: .AVAudioEngineConfigurationChange, object: engine)
-            .sink { [weak self] _ in
+            .sink { @Sendable [weak self] _ in
                 Task { @MainActor [weak self] in self?.configurationChanged() }
             }
     }
