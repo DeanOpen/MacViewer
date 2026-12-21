@@ -25,7 +25,7 @@ enum PersonalEstimatedMonitors {
     static func estimate(image: CGImage) -> [RemoteMonitor] {
         let width = image.width, height = image.height
         let columns = estimate(width: width, height: height)
-        if columns.isEmpty { return stacked(width: width, height: height, pixels: rgba(image)) }
+        if columns.isEmpty { return stacked(width: width, height: height, pixels: { rgba(image) }) }
         guard let pixels = rgba(image) else { return columns }
         func isBlack(row y: Int, from left: Int, to right: Int) -> Bool {
             var x = left
@@ -52,7 +52,9 @@ enum PersonalEstimatedMonitors {
     /// marks the boundary. Try the usual monitor heights for this width whose
     /// sum is the desktop height, and keep the split at the sharpest row change
     /// (one monitor's taskbar meeting the other's content).
-    static func stacked(width: Int, height: Int, pixels: [UInt8]?) -> [RemoteMonitor] {
+    /// `pixels` is read only when there are several splits to choose from: a
+    /// single-screen host without a monitor list asks again on every frame.
+    static func stacked(width: Int, height: Int, pixels: () -> [UInt8]?) -> [RemoteMonitor] {
         guard width > 0, height > width / 2 else { return [] }
         let ratios: [Double] = [16.0 / 9, 16.0 / 10, 4.0 / 3, 5.0 / 4, 3.0 / 2, 21.0 / 9]
         let heights = ratios.map { Int((Double(width) / $0).rounded()) }
@@ -63,6 +65,7 @@ enum PersonalEstimatedMonitors {
             guard (1.2...2.5).contains(ratio) else { return [] }
             splits = [height / 2]
         }
+        let pixels = splits.count > 1 ? pixels() : nil
         func edge(_ y: Int) -> Int {
             guard let pixels, y > 0, y < height else { return 0 }
             var total = 0, x = 0
@@ -93,8 +96,9 @@ enum PersonalEstimatedMonitors {
     }
 
     /// The info to use for this frame, or nil when nothing changes. A real
-    /// monitor list from the host always wins over an estimate. The image is
-    /// scanned only when its width changes, not on every frame.
+    /// monitor list from the host always wins over an estimate. This runs on the
+    /// main actor for every frame, so the image is scanned only when its size
+    /// allows more than one monitor.
     static func update(_ info: RemoteSessionInfo, image: CGImage,
                        wasEstimated: Bool) -> (info: RemoteSessionInfo, isEstimated: Bool)? {
         guard info.monitors.isEmpty || wasEstimated else { return nil }

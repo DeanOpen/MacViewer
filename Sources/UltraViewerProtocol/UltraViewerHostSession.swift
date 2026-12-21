@@ -72,7 +72,7 @@ public actor UltraViewerHostSession {
         public var droppedRealtimeEvents = 0
         public var droppedInputEvents = 0
         /// Viewer quality preset last received on the `31|||N` command; nil
-        /// until a viewer actually sends one (legacy pacing applies until then).
+        /// until a viewer actually sends one.
         public var qualityLevel: Int?
         /// Partial-region vs full-canvas frames actually sent.
         public var partialFramesSent = 0
@@ -145,7 +145,7 @@ public actor UltraViewerHostSession {
     private var pendingFrame: HostedScreenFrame?
     private var lastFrame: HostedScreenFrame?
     private var nextSequence = HostedScreenMessage.firstFrameNumber
-    private var qualityPolicy = HostQualityPolicy.legacy
+    private let pacing = HostCapturePacing.standard
     private let frameEncoder = HostedFrameEncoder()
     /// At most one frame may be encoding or in flight; a capture that arrives
     /// while the previous frame is still encoding is discarded.
@@ -168,7 +168,6 @@ public actor UltraViewerHostSession {
         guard !configuration.registration.usesProxy else { throw Failure.relayUnavailable }
         self.configuration = configuration
         diagnostics = Diagnostics(); running = true
-        qualityPolicy = .legacy
         encodingFrame = false
         let token = UUID(); generation = token
         // The host UI consumer can stall (permission prompt, modal file panel,
@@ -216,7 +215,7 @@ public actor UltraViewerHostSession {
         }
         if let previous = lastFrame, previous.hasSameLayout(as: frame),
            previous.rgb555BottomUp == frame.rgb555BottomUp {
-            scheduleCapture(after: qualityPolicy.unchangedFrameDelay)
+            scheduleCapture(after: pacing.delay(afterFrameChanged: false))
             return
         }
         try await sendFrame(frame)
@@ -560,13 +559,13 @@ public actor UltraViewerHostSession {
             waitingForAck = false; diagnostics.frameAcknowledgments += 1
             armIdleViewerDeadline(token: generation, request: peer.request.id)
             // The acknowledgment is the backpressure: the next capture starts as
-            // soon as the viewer has decoded the previous frame. The viewer's
-            // quality preset only tunes that delay.
-            scheduleCapture(after: qualityPolicy.changedFrameDelay)
+            // soon as the viewer has decoded the previous frame.
+            scheduleCapture(after: pacing.delay(afterFrameChanged: true))
         } else if tag == "31", let quality = HostQualityPolicy.parse(payload) {
-            // Viewer quality preset: pacing only, no canvas resize or wire reply.
-            qualityPolicy = HostQualityPolicy(quality: quality)
-            diagnostics.qualityLevel = qualityPolicy.quality
+            // The canvas is always lossless RGB555, so there is no quality to
+            // trade for speed. Never slow the capture down for a preset:
+            // "Prefer speed" used to cap the screen at five frames a second.
+            diagnostics.qualityLevel = quality
         } else if tag == "32", payload == Data("32|||2".utf8) {
             // Supported RGB555 converter mode: already the host's only mode.
         } else if tag == "32", payload == Data("32|||1".utf8) {
@@ -627,10 +626,12 @@ public actor UltraViewerHostSession {
         if let previous = lastFrame {
             guard let changed = HostedScreenFrameDiff.changedRegion(
                 previous: previous, current: frame,
-                fullFrameThreshold: qualityPolicy.fullFrameThreshold) else {
+                // The dirty rectangle is a crop of the canvas, so it is never
+                // more bytes than the full frame.
+                fullFrameThreshold: 1) else {
                 // Pixels became identical between the fast path and here; keep
                 // the capture loop alive without sending anything.
-                scheduleCapture(after: qualityPolicy.unchangedFrameDelay)
+                scheduleCapture(after: pacing.delay(afterFrameChanged: false))
                 return
             }
             region = changed

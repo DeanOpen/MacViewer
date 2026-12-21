@@ -946,6 +946,16 @@ struct PersonalStackedMonitorTests {
         #expect(monitors.map(\.height) == [1080, 1080])
     }
 
+    /// This runs on the main actor for every frame of a host without a monitor list.
+    @Test func aSingleScreenIsNeverScanned() {
+        for (width, height) in [(1920, 1080), (2560, 1440), (3840, 2160), (1920, 1200), (1366, 768)] {
+            var scanned = false
+            let monitors = PersonalEstimatedMonitors.stacked(width: width, height: height) { scanned = true; return nil }
+            #expect(monitors.isEmpty)
+            #expect(!scanned)
+        }
+    }
+
     @Test func aPortraitMonitorIsNotSplit() {
         #expect(PersonalEstimatedMonitors.estimate(width: 1080, height: 1920).isEmpty)
         #expect(PersonalEstimatedMonitors.estimate(width: 1920, height: 1200).isEmpty)

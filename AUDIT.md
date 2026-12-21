@@ -143,7 +143,7 @@ Severity: **P0** breaks a core workflow, **P1** major quality/usability, **P2** 
 
 ## I. Proposed follow-up priorities
 
-1. **Partial frame updates** — **phase 1 implemented in #14**: single dirty rectangle on the existing message shape, host encoder actor, quality pacing (legacy until `31|||N`). Measured 4K: full encode 10.3 ms / 15.82 MiB vs a one-pixel edit 2,115 B (0.013 %); multi-rectangle/copy/scroll/cache and a real Windows viewer check remain.
+1. **Partial frame updates** — **phase 1 implemented in #14**: single dirty rectangle on the existing message shape, host encoder actor (quality pacing removed: it made "Prefer speed" slower). Measured 4K: full encode 10.3 ms / 15.82 MiB vs a one-pixel edit 2,115 B (0.013 %); multi-rectangle/copy/scroll/cache and a real Windows viewer check remain.
 2. **Move encode/decode off the session actor / MainActor** — **implemented in #14**: host encode on a frame-encoder actor, composite on a detached task, viewer zstd decompression off the relay actor with ACK-after-apply preserved.
 3. **Host cursor feedback** (CursorMessage 3/4/5 or frame cursor), especially macOS 12–13.
 4. **Power assertion while streaming** and pause (not end) on display sleep; duplicate-viewer rejection.
