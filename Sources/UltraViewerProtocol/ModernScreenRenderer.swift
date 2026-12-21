@@ -252,11 +252,28 @@ public final class ModernScreenRenderer {
         return bitmap
     }
 
+    /// A corrupt pixel stream is a malformed screen update, not a broken
+    /// connection: callers handle ModernScreenMessageError by refreshing the
+    /// screen, while any other error ends the session.
+    private static func mapCorruptPixels(_ body: () throws -> Data) throws -> Data {
+        do { return try body() } catch let error as ZstdScreenDecoder.Error {
+            switch error {
+            case .invalidData, .outputLimitExceeded, .incompleteFrame:
+                throw ModernScreenMessageError.invalidCompressedPixels
+            case .allocationFailed, .resetRequired:
+                throw error
+            }
+        }
+    }
+
     private func decodeMainPixels(_ message: ModernScreenFrameMessage) throws -> Data {
         let expected = try Self.expectedMainPixelsLength(message, limits: limits)
         try decompressor.reset() // UVC #25 before #16, for every drawing mission.
-        let decoded = try decompressor.append(message.compressedPixels)
-        try decompressor.finish()
+        let decoded = try Self.mapCorruptPixels {
+            let decoded = try decompressor.append(message.compressedPixels)
+            try decompressor.finish()
+            return decoded
+        }
         guard decoded.count == expected else {
             throw ModernScreenMessageError.decompressedLengthMismatch(expected: expected, received: decoded.count)
         }
@@ -274,10 +291,15 @@ public final class ModernScreenRenderer {
                                             dictionary: Data? = nil) throws -> Data {
         try limits.validate()
         let expected = try expectedMainPixelsLength(message, limits: limits)
-        let decoder = try ZstdScreenDecoder(maximumOutputBytes: limits.maximumDecompressedBytes,
+        // The exact size is known: a frame that expands past it is corrupt, so
+        // never let it allocate up to the general decompression limit first.
+        let decoder = try ZstdScreenDecoder(maximumOutputBytes: max(1, expected),
                                             dictionary: dictionary)
-        let decoded = try decoder.append(message.compressedPixels)
-        try decoder.finish()
+        let decoded = try mapCorruptPixels {
+            let decoded = try decoder.append(message.compressedPixels)
+            try decoder.finish()
+            return decoded
+        }
         guard decoded.count == expected else {
             throw ModernScreenMessageError.decompressedLengthMismatch(expected: expected, received: decoded.count)
         }

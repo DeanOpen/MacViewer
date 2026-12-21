@@ -949,6 +949,10 @@ public actor UltraViewerRelaySession {
                     try await refreshScreenAfterDamage()
                 }
             } catch let error as ModernScreenMessageError {
+                // Same staleness rule as success: a frame from a replaced
+                // renderer or an older session must not ack or refresh the new one.
+                guard token == generation, phase == .active,
+                      let renderer, renderer === decodingRenderer else { return }
                 diagnostics.lastScreenFailure = String(describing: error)
                 try await sendToPeer(Data("18".utf8))
                 // A malformed drawing mission must not tear down an
