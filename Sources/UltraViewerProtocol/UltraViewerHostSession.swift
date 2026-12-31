@@ -383,7 +383,7 @@ public actor UltraViewerHostSession {
             try emit(.registered(reply.assignedIDText))
             heartbeat = Task { [weak self] in
                 while !Task.isCancelled {
-                    do { try await Task.sleep(seconds: 60); await self?.keepalive(token) } catch { return }
+                    do { try await Task.sleep(seconds: RelayKeepalive.hostInterval); await self?.keepalive(token) } catch { return }
                 }
             }
         } else if (tag == "11" || tag == "17"), diagnostics.registered {

@@ -92,6 +92,10 @@ public enum RelayEnvelope: Equatable, Sendable {
 /// Two distinct system channels; peer ASCII20 has its own routed envelope.
 /// Checked source intervals and independent wire fixtures: desktop-heartbeats.md.
 public enum RelayKeepalive {
+    /// The ID server closes a connection that is quiet for 60 seconds, which
+    /// ends sharing, so the host must speak well before that.
+    public static let hostInterval: TimeInterval = 20
+
     public static var relayEnvelope: Data {
         RelayEnvelope.encodeSystem(payload: Data("ping".utf8))
     }
