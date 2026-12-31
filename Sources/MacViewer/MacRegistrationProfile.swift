@@ -70,7 +70,7 @@ enum MacRegistrationProfile {
                                        regenerateIdentity: regenerateIdentity,
                                        masterPasswordProof: forHosting ? masterPasswordProof(in: directory) : "")
         // The security check answer is sent, not stored in the profile.
-        request.captchaToken = SecurityCheckCenter.answer
+        request.captchaToken = SecurityCheckCenter.answer(for: forHosting ? .host : .client)
         return request
     }
 

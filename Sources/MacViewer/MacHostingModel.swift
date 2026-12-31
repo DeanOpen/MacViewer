@@ -273,7 +273,7 @@ final class MacHostingModel: ObservableObject {
                 let failed = engine; engine = nil
                 await failed?.stop()
                 if case let UltraViewerHostSession.Failure.verificationRequired(challenge) = error, generation == token {
-                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                    SecurityCheckCenter.shared.present(challenge, for: .host) { [weak self] in
                         guard let self, generation == token, !isRunning else { return }
                         start()
                     }

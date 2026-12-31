@@ -7,40 +7,105 @@ import WebKit
 /// in the Windows client; see `UltraViewerVerification`.
 @MainActor
 final class SecurityCheckCenter: ObservableObject {
-    static let shared = SecurityCheckCenter()
+    /// Outgoing viewer sessions (`Client`) and incoming hosting (`Host`) register
+    /// with separate `deviceIdentity` profiles, so their security check answers
+    /// and pending challenges must not overwrite each other.
+    enum Profile: Hashable, Sendable {
+        case client
+        case host
+    }
+
+    private struct Pending {
+        let profile: Profile
+        var challenge: UltraViewerVerification.Challenge
+        var retries: [() -> Void]
+    }
+
+    private final class AnswerStore: @unchecked Sendable {
+        private let lock = NSLock()
+        private var values: [Profile: String] = [:]
+
+        func value(for profile: Profile) -> String {
+            lock.lock(); defer { lock.unlock() }
+            return values[profile] ?? ""
+        }
+
+        func set(_ answer: String, for profile: Profile) {
+            lock.lock(); values[profile] = answer; lock.unlock()
+        }
+    }
+
+    nonisolated private static let sharedAnswers = AnswerStore()
+    static let shared = SecurityCheckCenter(answers: sharedAnswers)
 
     @Published private(set) var challenge: UltraViewerVerification.Challenge?
     /// Bumped to reload the page after an error.
     @Published private(set) var attempt = 0
-    private var retries: [() -> Void] = []
+    private var active: Pending?
+    private var queue: [Pending] = []
+    nonisolated private let answers: AnswerStore
 
-    nonisolated private static let lock = NSLock()
-    nonisolated(unsafe) private static var storedAnswer = ""
+    convenience init() { self.init(answers: AnswerStore()) }
 
-    /// The last answer. Like the Windows client, every later registration sends
-    /// it (field 27) until another check replaces it. Kept for this launch only.
-    nonisolated static var answer: String {
-        lock.lock(); defer { lock.unlock() }
-        return storedAnswer
+    private init(answers: AnswerStore) { self.answers = answers }
+
+    /// The last answer for a profile. Like the Windows client, every later
+    /// registration sends it (field 27) until another check replaces it. Kept
+    /// for this launch only.
+    nonisolated func answer(for profile: Profile) -> String {
+        answers.value(for: profile)
     }
 
-    /// Shows the check; `retry` runs once it is completed, not if it is canceled.
-    func present(_ challenge: UltraViewerVerification.Challenge, retry: @escaping () -> Void) {
-        if self.challenge != challenge { attempt += 1 }
+    nonisolated static func answer(for profile: Profile) -> String {
+        sharedAnswers.value(for: profile)
+    }
+
+    /// Shows the check for `profile` (or queues it behind an active check for
+    /// the other profile); `retry` runs once that profile's check is completed,
+    /// not if it is canceled.
+    func present(_ challenge: UltraViewerVerification.Challenge, for profile: Profile,
+                 retry: @escaping () -> Void) {
+        if var current = active {
+            if current.profile == profile {
+                if current.challenge != challenge {
+                    current.challenge = challenge
+                    attempt += 1
+                }
+                current.retries.append(retry)
+                active = current
+                self.challenge = current.challenge
+            } else if let index = queue.firstIndex(where: { $0.profile == profile }) {
+                queue[index].challenge = challenge
+                queue[index].retries.append(retry)
+            } else {
+                queue.append(Pending(profile: profile, challenge: challenge, retries: [retry]))
+            }
+            return
+        }
+        active = Pending(profile: profile, challenge: challenge, retries: [retry])
+        attempt += 1
         self.challenge = challenge
-        retries.append(retry)
     }
 
     func complete(with answer: String) {
-        guard challenge != nil, let answer = UltraViewerVerification.validAnswer(answer) else { return }
-        Self.lock.lock(); Self.storedAnswer = answer; Self.lock.unlock()
-        let pending = retries
-        retries = []; challenge = nil
-        for retry in pending { retry() }
+        guard let finished = active, let answer = UltraViewerVerification.validAnswer(answer) else { return }
+        answers.set(answer, for: finished.profile)
+        if queue.isEmpty {
+            active = nil
+            challenge = nil
+        } else {
+            let next = queue.removeFirst()
+            active = next
+            attempt += 1
+            challenge = next.challenge
+        }
+        for retry in finished.retries { retry() }
     }
 
     func cancel() {
-        retries = []; challenge = nil
+        active = nil
+        queue = []
+        challenge = nil
     }
 
     func reload() { attempt += 1 }
