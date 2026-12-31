@@ -3,6 +3,24 @@ import SwiftUI
 import UltraViewerProtocol
 import WebKit
 
+/// Stops the check → register → check loop when the ID server keeps asking
+/// after it was answered (#42).
+struct SecurityCheckRetryLimit {
+    static let maxAnswers = 2
+    private var answers = 0
+
+    mutating func answered() { answers += 1 }
+    mutating func passed() { answers = 0 }
+
+    /// Whether another check may be shown. A refusal starts a new round, so a
+    /// later attempt by the user can try again.
+    mutating func allowsAnother() -> Bool {
+        guard answers >= Self.maxAnswers else { return true }
+        answers = 0
+        return false
+    }
+}
+
 /// UltraViewer's security check (command 60). The page and its answer work as
 /// in the Windows client; see `UltraViewerVerification`.
 @MainActor
@@ -13,6 +31,9 @@ final class SecurityCheckCenter: ObservableObject {
     /// Bumped to reload the page after an error.
     @Published private(set) var attempt = 0
     private var retries: [() -> Void] = []
+    private var limit = SecurityCheckRetryLimit()
+
+    static let stillRequiredMessage = "UltraViewer keeps asking for the security check even after it was completed, so MacViewer stopped retrying. Wait 30–60 minutes or switch networks, then try again."
 
     nonisolated private static let lock = NSLock()
     nonisolated(unsafe) private static var storedAnswer = ""
@@ -25,15 +46,22 @@ final class SecurityCheckCenter: ObservableObject {
     }
 
     /// Shows the check; `retry` runs once it is completed, not if it is canceled.
-    func present(_ challenge: UltraViewerVerification.Challenge, retry: @escaping () -> Void) {
+    /// Returns false, showing nothing, when earlier answers did not help.
+    func present(_ challenge: UltraViewerVerification.Challenge, retry: @escaping () -> Void) -> Bool {
+        if self.challenge == nil, !limit.allowsAnother() { return false }
         if self.challenge != challenge { attempt += 1 }
         self.challenge = challenge
         retries.append(retry)
+        return true
     }
+
+    /// The ID server let this Mac through.
+    func passed() { limit.passed() }
 
     func complete(with answer: String) {
         guard challenge != nil, let answer = UltraViewerVerification.validAnswer(answer) else { return }
         Self.lock.lock(); Self.storedAnswer = answer; Self.lock.unlock()
+        limit.answered()
         let pending = retries
         retries = []; challenge = nil
         for retry in pending { retry() }

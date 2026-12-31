@@ -271,12 +271,13 @@ final class ConnectionModel: ObservableObject {
                 fail(error)
                 if case let UltraViewerRelaySession.Failure.verificationRequired(challenge) = error {
                     let failedGeneration = generation
-                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                    let shown = SecurityCheckCenter.shared.present(challenge) { [weak self] in
                         // Retry only if nothing else happened in this tab meanwhile.
                         guard let self, generation == failedGeneration, !isSessionActive else { return }
                         partnerID = identifier; password = suppliedPassword
                         connect()
                     }
+                    if !shown { errorMessage = SecurityCheckCenter.stillRequiredMessage }
                 }
             }
         }
@@ -648,6 +649,7 @@ final class ConnectionModel: ObservableObject {
             guard phase == .connecting else { return }
             remoteInfo = info
             phase = .connected
+            SecurityCheckCenter.shared.passed()
             status = "Connected to \(info.displayName ?? info.partnerID)."
             selectedMonitor = savedMonitorSelection(for: info)
             monitorNotice = nil
