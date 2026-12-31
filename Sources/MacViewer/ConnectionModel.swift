@@ -271,7 +271,7 @@ final class ConnectionModel: ObservableObject {
                 fail(error)
                 if case let UltraViewerRelaySession.Failure.verificationRequired(challenge) = error {
                     let failedGeneration = generation
-                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                    SecurityCheckCenter.shared.present(challenge, for: .client) { [weak self] in
                         // Retry only if nothing else happened in this tab meanwhile.
                         guard let self, generation == failedGeneration, !isSessionActive else { return }
                         partnerID = identifier; password = suppliedPassword
