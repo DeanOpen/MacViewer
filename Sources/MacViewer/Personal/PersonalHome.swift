@@ -214,7 +214,7 @@ struct PersonalHome: View {
 
     private var passwordBinding: Binding<String> {
         Binding(get: { model.password }, set: { value in
-            let parsed = PersonalCredentials.parse(value)
+            let parsed = PersonalCredentials.parsePasswordInput(value)
             if let id = parsed.id, let password = parsed.password {
                 model.partnerID = id
                 model.password = password
@@ -411,7 +411,7 @@ private struct PersonalComputerTile: View {
         VStack(alignment: .leading, spacing: metrics.size(8)) {
             if let error { Text(L(error)).font(metrics.font(11)).foregroundColor(.red).fixedSize(horizontal: false, vertical: true) }
             SecureField("Password from Windows", text: Binding(get: { password }, set: { value in
-                password = PersonalCredentials.parse(value).password ?? PersonalCredentials.cleanPassword(value)
+                password = PersonalCredentials.parsePasswordInput(value).password ?? PersonalCredentials.cleanPassword(value)
             }))
                 .textFieldStyle(.roundedBorder).font(metrics.font(13))
                 .submitAction(submit)

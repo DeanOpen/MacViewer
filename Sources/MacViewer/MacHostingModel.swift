@@ -161,6 +161,7 @@ final class MacHostingModel: ObservableObject {
                     case let .status(message): status = message
                     case let .registered(id):
                         identifier = id; phase = .ready
+                        SecurityCheckCenter.shared.passed()
                         status = "Waiting for a Windows computer to connect."
                     case let .request(request):
                         cancelSideSwitch()
@@ -273,10 +274,11 @@ final class MacHostingModel: ObservableObject {
                 let failed = engine; engine = nil
                 await failed?.stop()
                 if case let UltraViewerHostSession.Failure.verificationRequired(challenge) = error, generation == token {
-                    SecurityCheckCenter.shared.present(challenge) { [weak self] in
+                    let shown = SecurityCheckCenter.shared.present(challenge) { [weak self] in
                         guard let self, generation == token, !isRunning else { return }
                         start()
                     }
+                    if !shown { errorMessage = SecurityCheckCenter.stillRequiredMessage }
                 }
             }
         }

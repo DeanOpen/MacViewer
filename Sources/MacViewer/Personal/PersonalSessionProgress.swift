@@ -102,7 +102,7 @@ struct PersonalSessionProgressView: View {
                 .foregroundColor(model.errorMessage == nil ? .secondary : .primary)
                 .fixedSize(horizontal: false, vertical: true)
             SecureField("Password from Windows", text: Binding(get: { password }, set: { value in
-                password = PersonalCredentials.parse(value).password ?? PersonalCredentials.cleanPassword(value)
+                password = PersonalCredentials.parsePasswordInput(value).password ?? PersonalCredentials.cleanPassword(value)
             }))
                 .textFieldStyle(.roundedBorder).font(metrics.font(14))
                 .submitAction(retry)

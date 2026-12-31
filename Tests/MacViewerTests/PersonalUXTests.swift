@@ -980,3 +980,20 @@ struct PersonalIDSuggestionsTests {
         #expect(!PersonalComputerHistory.timeAgo(now.addingTimeInterval(-300), now: now).isEmpty)
     }
 }
+
+struct PersonalPasswordInputTests {
+    @Test func typingAPasswordNeverReadsAnID() {
+        let password = "a12345678b"
+        for length in 1...password.count {
+            let parsed = PersonalCredentials.parsePasswordInput(String(password.prefix(length)))
+            #expect(parsed.id == nil && parsed.password == nil)
+        }
+        #expect(PersonalCredentials.parsePasswordInput("a12345678 ").id == nil)
+    }
+
+    @Test func pastedMessageStillFillsBoth() {
+        let parsed = PersonalCredentials.parsePasswordInput("ID: 123 456 789 Pass: abc123")
+        #expect(parsed.id == "123456789")
+        #expect(parsed.password == "abc123")
+    }
+}
