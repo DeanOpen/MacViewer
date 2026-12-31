@@ -60,6 +60,12 @@ struct ConnectionModelTests {
         model.password = ""
         model.connect()
         #expect(model.errorMessage == NativeSessionError.missingPassword.localizedDescription)
+        // The same ID pasted twice must be caught here, not sent to UltraViewer.
+        model.partnerID = "123456789123456789"
+        model.password = "password"
+        model.connect()
+        #expect(model.phase == .idle)
+        #expect(model.errorMessage == NativeSessionError.partnerIDTooLong.localizedDescription)
         #expect(adapter.requests.isEmpty)
     }
 

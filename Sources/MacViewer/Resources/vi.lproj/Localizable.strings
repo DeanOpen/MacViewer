@@ -742,4 +742,6 @@
 "MacViewer no longer saves passwords. This removes any left in macOS Keychain from earlier versions." = "MacViewer không còn lưu mật khẩu. Nút này xóa các mật khẩu còn sót trong Keychain từ phiên bản trước.";
 "The remote cursor and wallpaper are always off in this build." = "Bản này luôn tắt con trỏ và hình nền của máy từ xa.";
 "%ld unread messages" = "%ld tin chưa đọc";
+"UltraViewer declined the partner lookup (code %@)." = "UltraViewer đã từ chối tìm máy đối tác (mã %@).";
+"This partner ID has too many digits. UltraViewer IDs usually have 9 digits." = "ID đối tác này có quá nhiều chữ số. ID UltraViewer thường có 9 chữ số.";
 "The connection to UltraViewer was lost. MacViewer is reconnecting by itself." = "Mất kết nối tới UltraViewer. MacViewer đang tự kết nối lại.";

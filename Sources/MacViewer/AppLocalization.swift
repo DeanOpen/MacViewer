@@ -25,6 +25,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         // parameterized connection messages without touching peer names/IDs.
         for (prefix, suffix, format) in [("Connected to ", ".", "Connected to %@."),
                 ("Connecting to ", "…", "Connecting to %@…"),
+                ("UltraViewer declined the partner lookup (code ", ").", "UltraViewer declined the partner lookup (code %@)."),
                 ("Computer audio stopped: ", "", "Computer audio stopped: %@"),
                 ("Remote input stopped: ", "", "Remote input stopped: %@"),
                 ("Remote control could not be updated: ", "", "Remote control could not be updated: %@"),
