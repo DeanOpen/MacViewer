@@ -12,6 +12,7 @@ public actor UltraViewerHostSession {
         public var registration: ClientRegistration.Request
         public var commandHost: String
         public var listenerPort: UInt16
+        public var keepaliveInterval: TimeInterval = RelayKeepalive.hostInterval
         public init(registration: ClientRegistration.Request,
                     commandHost: String = "functions3.ultraviewer.net", listenerPort: UInt16 = 443) {
             self.registration = registration; self.commandHost = commandHost; self.listenerPort = listenerPort
@@ -123,6 +124,7 @@ public actor UltraViewerHostSession {
     private var commandTask: Task<Void, Never>?
     private var relayTask: Task<Void, Never>?
     private var heartbeat: Task<Void, Never>?
+    private var commandLink = CommandLinkWatch()
     private var registrationDeadline: Task<Void, Never>?
     private var relayDeadline: Task<Void, Never>?
     private var viewerDeadline: Task<Void, Never>?
@@ -171,6 +173,7 @@ public actor UltraViewerHostSession {
         guard !configuration.registration.usesProxy else { throw Failure.relayUnavailable }
         self.configuration = configuration
         diagnostics = Diagnostics(); running = true
+        commandLink = CommandLinkWatch()
         sendingFrame = false
         let token = UUID(); generation = token
         // The host UI consumer can stall (permission prompt, modal file panel,
@@ -361,6 +364,7 @@ public actor UltraViewerHostSession {
             }
             for try await bytes in stream {
                 guard running, generation == token else { return }
+                commandLink.received()
                 if case let .system(payload) = try RelayEnvelope.decode(bytes) {
                     try await consumeCommand(payload, token: token)
                 }
@@ -381,9 +385,13 @@ public actor UltraViewerHostSession {
             defaultRelayHostnames = reply.pingHostNameList
             diagnostics.registered = true; registrationDeadline?.cancel(); registrationDeadline = nil
             try emit(.registered(reply.assignedIDText))
+            let interval = configuration?.keepaliveInterval ?? RelayKeepalive.hostInterval
             heartbeat = Task { [weak self] in
                 while !Task.isCancelled {
-                    do { try await Task.sleep(seconds: RelayKeepalive.hostInterval); await self?.keepalive(token) } catch { return }
+                    do { try await Task.sleep(seconds: interval) } catch { return }
+                    // Not awaited: a send can hang on a dead network, and the
+                    // next beat must still run to notice that.
+                    Task { [weak self] in await self?.keepalive(token) }
                 }
             }
         } else if (tag == "11" || tag == "17"), diagnostics.registered {
@@ -850,6 +858,8 @@ public actor UltraViewerHostSession {
 
     private func keepalive(_ token: UUID) async {
         guard running, generation == token else { return }
+        if commandLink.isDead { await finish(Failure.relayUnavailable); return }
+        commandLink.keepaliveSent()
         do {
             try await command?.send(RelayKeepalive.commandEnvelope())
         } catch {
