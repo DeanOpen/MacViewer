@@ -115,3 +115,10 @@ private final class LoopbackServer: @unchecked Sendable {
     var secondIterator = secondStream.makeAsyncIterator()
     #expect(try await secondIterator.next() == nil)
 }
+
+@Test func hostKeepaliveBeatsTheIDServerIdleTimeout() {
+    // Measured on 2026-12-31: functions3.ultraviewer.net closed quiet connections
+    // after 60-61 s. Leave room for one lost or late keepalive.
+    let serverIdleTimeout: TimeInterval = 60
+    #expect(RelayKeepalive.hostInterval * 2 < serverIdleTimeout)
+}

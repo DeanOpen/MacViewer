@@ -34,6 +34,24 @@ struct AppLocalizationTests {
         }
     }
 
+    @Test("Partner lookup failures are translated, including the numbered fallback")
+    func lookupFailureMessages() throws {
+        let english = try catalog("en")
+        let vietnamese = try catalog("vi")
+        // The ID server answers 11 for an ID that does not exist as well as for one that is offline.
+        let failures: [UltraViewerRelaySession.Failure] = [.wrongPassword]
+            + [0, 3, 5, 8, 10, 11].map { .lookupRejected($0) }
+        let keys = try failures.map { try #require($0.errorDescription) }
+            + [try #require(NativeSessionError.partnerIDTooLong.errorDescription),
+               "UltraViewer declined the partner lookup (code %@)."]
+        for key in keys {
+            #expect(english[key]?.isEmpty == false, "Missing English key: \(key)")
+            #expect(vietnamese[key]?.isEmpty == false, "Missing Vietnamese key: \(key)")
+        }
+        let numbered = try #require(UltraViewerRelaySession.Failure.lookupRejected(7).errorDescription)
+        #expect(AppLanguage.localized(numbered, language: .vi) == "UltraViewer đã từ chối tìm máy đối tác (mã 7).")
+    }
+
     @Test("Catalog keys and typed format arguments match in both languages")
     func keyAndPlaceholderParity() throws {
         let english = try catalog("en")

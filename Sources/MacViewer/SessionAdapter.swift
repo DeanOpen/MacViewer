@@ -156,6 +156,7 @@ extension RemoteModifiers {
 enum NativeSessionError: LocalizedError {
     case unavailable(String)
     case invalidPartnerID
+    case partnerIDTooLong
     case missingPassword
     case endedBeforeAuthentication
 
@@ -163,6 +164,7 @@ enum NativeSessionError: LocalizedError {
         switch self {
         case let .unavailable(reason): reason
         case .invalidPartnerID: "Enter the partner ID shown in UltraViewer on the Windows computer."
+        case .partnerIDTooLong: "This partner ID has too many digits. UltraViewer IDs usually have 9 digits."
         case .missingPassword: "Enter the password shown on the Windows computer."
         case .endedBeforeAuthentication: "The connection ended before the Windows computer authenticated the session."
         }

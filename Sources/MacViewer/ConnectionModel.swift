@@ -175,6 +175,8 @@ final class ConnectionModel: ObservableObject {
         Self.normalizeID(partnerID)
     }
 
+    static let maximumPartnerIDDigits = 10
+
     private static func normalizeID(_ identifier: String) -> String {
         identifier.filter { !$0.isWhitespace && $0 != "-" }
     }
@@ -215,6 +217,12 @@ final class ConnectionModel: ObservableObject {
         guard !identifier.isEmpty, identifier.count <= 64,
               identifier.unicodeScalars.allSatisfy({ CharacterSet.decimalDigits.contains($0) && $0.isASCII }) else {
             errorMessage = NativeSessionError.invalidPartnerID.localizedDescription
+            return
+        }
+        // UltraViewer IDs have 9 digits today. Allow one more for growth, and
+        // catch an ID pasted twice before the ID server answers "code 11".
+        guard identifier.drop(while: { $0 == "0" }).count <= Self.maximumPartnerIDDigits else {
+            errorMessage = NativeSessionError.partnerIDTooLong.localizedDescription
             return
         }
         guard !password.isEmpty else {

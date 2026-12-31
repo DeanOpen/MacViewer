@@ -5,7 +5,7 @@ import UltraViewerProtocol
 @MainActor
 final class MacHostingModel: ObservableObject {
     enum Phase { case off, registering, ready, awaitingApproval, sharing, failed }
-    @Published private(set) var phase = Phase.off
+    @Published private(set) var phase = Phase.off { didSet { updatePowerActivity() } }
     @Published private(set) var identifier: String?
     @Published private(set) var password = ""
     @Published private(set) var status = "Start sharing to get this Mac’s UltraViewer ID."
@@ -37,6 +37,8 @@ final class MacHostingModel: ObservableObject {
     private var sideSwitchTask: Task<Void, Never>?
     private var stopping: Task<Void, Never>?
     private var generation = UUID()
+    private var reconnect = HostReconnectPolicy()
+    private var powerActivity: (options: ProcessInfo.ActivityOptions, token: any NSObjectProtocol)?
     private var captureGeneration = UUID()
     private var controlGeneration = UUID()
     private var sideSwitchGeneration = UUID()
@@ -50,9 +52,21 @@ final class MacHostingModel: ObservableObject {
     static let masterPasswordAutoAcceptKey = "MacViewer.masterPasswordAutoAccept"
     static let autoAcceptAllKey = "MacViewer.autoAcceptAllConnections"
 
+    static let reconnectingStatus = "The connection to UltraViewer was lost. MacViewer is reconnecting by itself."
+    typealias StartedSession = (password: String, events: AsyncThrowingStream<UltraViewerHostSession.Event, any Error>)
+    private let startSession: @MainActor (UltraViewerHostSession) async throws -> StartedSession
+    private let reconnectWait: @MainActor (TimeInterval) async throws -> Void
+    private let wakeDisplay: @MainActor () async -> Void
+
     init(defaults: UserDefaults = .standard,
-         displayProvider: @escaping @MainActor () -> [MacSharingDisplay] = MacSharingDisplay.current) {
+         displayProvider: @escaping @MainActor () -> [MacSharingDisplay] = MacSharingDisplay.current,
+         startSession: @escaping @MainActor (UltraViewerHostSession) async throws -> StartedSession = MacHostingModel.register,
+         reconnectWait: @escaping @MainActor (TimeInterval) async throws -> Void = { try await Task.sleep(seconds: $0) },
+         wakeDisplay: @escaping @MainActor () async -> Void = HostPower.wakeDisplay) {
         self.defaults = defaults
+        self.startSession = startSession
+        self.reconnectWait = reconnectWait
+        self.wakeDisplay = wakeDisplay
         self.displayProvider = displayProvider
         selectedDisplayKey = defaults.string(forKey: Self.displaySelectionKey) ?? MacDisplayLayout.allDisplaysKey
         refreshDisplays()
@@ -137,8 +151,19 @@ final class MacHostingModel: ObservableObject {
         refreshPermissions()
     }
 
+    /// Registers this Mac with UltraViewer under its saved ID and password.
+    private static func register(_ session: UltraViewerHostSession) async throws -> StartedSession {
+        let profile = try MacRegistrationProfile.loadOrCreate(forHosting: true)
+        return (profile.password, try await session.start(configuration: .init(registration: profile)))
+    }
+
     func start() {
         guard !isRunning else { return }
+        reconnect = HostReconnectPolicy()
+        connect()
+    }
+
+    private func connect() {
         cancelControlUpdate()
         cancelSideSwitch()
         isEndingViewer = false
@@ -149,18 +174,18 @@ final class MacHostingModel: ObservableObject {
         reader = Task { [weak self] in
             guard let self else { return }
             do {
-                let profile = try MacRegistrationProfile.loadOrCreate(forHosting: true)
-                guard generation == token else { return }
-                password = profile.password
                 let session = UltraViewerHostSession()
                 engine = session
-                let events = try await session.start(configuration: .init(registration: profile))
-                for try await event in events {
+                let started = try await startSession(session)
+                guard generation == token else { await session.stop(); return }
+                password = started.password
+                for try await event in started.events {
                     guard generation == token else { return }
                     switch event {
                     case let .status(message): status = message
                     case let .registered(id):
                         identifier = id; phase = .ready
+                        reconnect.registered(at: Date().timeIntervalSinceReferenceDate)
                         status = "Waiting for a Windows computer to connect."
                     case let .request(request):
                         cancelSideSwitch()
@@ -172,7 +197,11 @@ final class MacHostingModel: ObservableObject {
                         isApproving = false; isAutoApproving = false; allowsControl = false
                         pendingRequest = request; phase = .awaitingApproval
                         status = "An incoming connection needs your approval."
-                        if defaults.bool(forKey: Self.autoAcceptAllKey)
+                        // Requests arrive only after the right password. A
+                        // sleeping display cannot be captured or show the prompt.
+                        await wakeDisplay()
+                        guard generation == token else { return }
+                        if pendingRequest?.id == request.id, defaults.bool(forKey: Self.autoAcceptAllKey)
                             || (request.usedMasterPassword && defaults.bool(forKey: Self.masterPasswordAutoAcceptKey)) {
                             refreshPermissions()
                             if canView {
@@ -266,19 +295,43 @@ final class MacHostingModel: ObservableObject {
                 cancelSideSwitch()
                 cancelControlUpdate(); isEndingViewer = false
                 input.releaseAll(); captureTask?.cancel(); captureGeneration = UUID()
-                phase = .failed; identifier = nil; pendingRequest = nil; viewer = nil
+                let wait = reconnect.delay(after: error, at: Date().timeIntervalSinceReferenceDate)
+                phase = wait == nil ? .failed : .registering
+                identifier = nil; pendingRequest = nil; viewer = nil
                 allowsControl = false; isApproving = false; isAutoApproving = false
-                errorMessage = connectionErrorText(error)
-                status = "This Mac is unavailable for incoming connections."
+                var needsCheck = false
+                if case UltraViewerHostSession.Failure.verificationRequired = error { needsCheck = true }
+                errorMessage = wait == nil || needsCheck ? connectionErrorText(error) : nil
+                status = wait == nil ? "This Mac is unavailable for incoming connections." : Self.reconnectingStatus
                 let failed = engine; engine = nil
+                if let wait { scheduleReconnect(after: wait, token: token) }
                 await failed?.stop()
                 if case let UltraViewerHostSession.Failure.verificationRequired(challenge) = error, generation == token {
                     SecurityCheckCenter.shared.present(challenge) { [weak self] in
-                        guard let self, generation == token, !isRunning else { return }
-                        start()
+                        guard let self, generation == token else { return }
+                        guard isRunning else { start(); return }
+                        reader?.cancel()
+                        connect()
                     }
                 }
             }
+        }
+    }
+
+    private func updatePowerActivity() {
+        let options = HostPower.activity(for: phase)
+        guard options != powerActivity?.options else { return }
+        if let powerActivity { ProcessInfo.processInfo.endActivity(powerActivity.token) }
+        powerActivity = options.map {
+            ($0, ProcessInfo.processInfo.beginActivity(options: $0, reason: "Sharing this Mac with UltraViewer"))
+        }
+    }
+
+    private func scheduleReconnect(after wait: TimeInterval, token: UUID) {
+        reader = Task { [weak self, reconnectWait] in
+            do { try await reconnectWait(wait) } catch { return }
+            guard let self, generation == token, isRunning else { return }
+            connect()
         }
     }
 
