@@ -62,6 +62,15 @@ enum PersonalCredentials {
         return (id, password?.isEmpty == true ? nil : password)
     }
 
+    /// `parse` for a password field. A password being typed has no spaces, so
+    /// only text with them is read as a message; otherwise a password such as
+    /// "a12345678" would be taken for an ID and replace the one entered.
+    static func parsePasswordInput(_ text: String) -> (id: String?, password: String?) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.contains(where: \.isWhitespace) else { return (nil, nil) }
+        return parse(text)
+    }
+
     /// Groups of three from the right, as UltraViewer shows IDs.
     static func grouped(_ id: String) -> String {
         var groups: [String] = []
